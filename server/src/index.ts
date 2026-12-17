@@ -432,7 +432,7 @@ app.get('/api/community/groups', async (req, res, next) => {
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) return res.status(401).json({ error: 'Entre para consultar grupos de estudo.' })
     const result = await db.query(
-      `SELECT study_group.id,study_group.name,study_group.description,study_group.visibility,study_group.owner_id=$1 AS "isOwner",
+      `SELECT study_group.id,study_group.name,study_group.description,study_group.visibility,study_group.owner_id=$1 AS "isOwner",CASE WHEN study_group.owner_id=$1 THEN study_group.invite_code::text ELSE NULL END AS "inviteCode",
         (membership.user_id IS NOT NULL) AS "isMember",owner.display_name AS "ownerName",
         (SELECT COUNT(*)::int FROM study_group_members member_count WHERE member_count.group_id=study_group.id) AS "memberCount"
        FROM study_groups study_group JOIN users owner ON owner.id=study_group.owner_id
@@ -460,7 +460,7 @@ app.post('/api/community/groups', communityPostLimiter, async (req, res, next) =
     if (!parsed.success) return res.status(400).json({ error: 'Confira os dados do grupo.' })
     await connection.query('BEGIN')
     const group = await connection.query(
-      'INSERT INTO study_groups(owner_id,name,description,visibility) VALUES($1,$2,$3,$4) RETURNING id,name,description,visibility,created_at AS "createdAt"',
+      'INSERT INTO study_groups(owner_id,name,description,visibility) VALUES($1,$2,$3,$4) RETURNING id,name,description,visibility,invite_code::text AS "inviteCode",created_at AS "createdAt"',
       [userId,parsed.data.name,parsed.data.description??null,parsed.data.visibility],
     )
     await connection.query("INSERT INTO study_group_members(group_id,user_id,member_role) VALUES($1,$2,'owner')",[group.rows[0].id,userId])
@@ -490,6 +490,26 @@ app.post('/api/community/groups/:groupId/join', async (req, res, next) => {
       if (existing.rows[0].visibility !== 'public') return res.status(403).json({ error: 'Este grupo é privado e exige convite.' })
     }
     return res.status(204).end()
+  } catch (error) { next(error) }
+})
+
+app.post('/api/community/groups/join-by-code', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para usar um convite.' })
+    const parsed = z.object({ inviteCode: z.string().uuid() }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Código de convite inválido.' })
+    const result = await db.query(
+      `INSERT INTO study_group_members(group_id,user_id,member_role)
+       SELECT id,$2,'member' FROM study_groups WHERE invite_code=$1
+       ON CONFLICT(group_id,user_id) DO NOTHING RETURNING group_id`,
+      [parsed.data.inviteCode,userId],
+    )
+    if (!result.rowCount) {
+      const existing = await db.query('SELECT id FROM study_groups WHERE invite_code=$1',[parsed.data.inviteCode])
+      if (!existing.rowCount) return res.status(404).json({ error: 'Convite não encontrado ou expirado.' })
+    }
+    return res.json({ joined: true })
   } catch (error) { next(error) }
 })
 
