@@ -18,6 +18,7 @@ const origin = process.env.WEB_ORIGIN || (process.env.NODE_ENV === 'production' 
 const cookieName = process.env.COOKIE_NAME || 'sinco_session'
 const days = Math.min(Math.max(Number(process.env.SESSION_DAYS || 7), 1), 30)
 const production = process.env.NODE_ENV === 'production'
+const publicRegistrationEnabled = !production || process.env.ALLOW_PUBLIC_REGISTRATION === 'true'
 const allowedOrigins = new Set([origin, process.env.RENDER_EXTERNAL_URL].filter((value): value is string => Boolean(value)))
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) throw new Error('SESSION_SECRET deve conter ao menos 32 caracteres.')
 
@@ -45,6 +46,8 @@ const credentials = z.object({
 function setCookie(res: express.Response, token: string, expires: Date) {
   res.cookie(cookieName, token, { httpOnly: true, secure: production, sameSite: 'lax', expires, path: '/' })
 }
+
+app.get('/api/config', (_req, res) => res.json({ registrationEnabled: publicRegistrationEnabled }))
 
 app.get('/api/health', async (_req, res) => {
   try {
@@ -165,6 +168,7 @@ app.get('/api/subjects', async (_req, res, next) => {
 
 app.post('/api/auth/register', authLimiter, async (req, res, next) => {
   try {
+    if (!publicRegistrationEnabled) return res.status(403).json({ error: 'O cadastro público está temporariamente fechado. A abertura ocorrerá após a conclusão das etapas de segurança e privacidade.' })
     const parsed = credentials.extend({ displayName: z.string().trim().min(2).max(80), acceptedTerms: z.literal(true) }).safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Dados inválidos. A senha deve ter ao menos 12 caracteres e os termos precisam ser aceitos.' })
     const { email, password, displayName } = parsed.data
