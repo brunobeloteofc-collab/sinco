@@ -132,6 +132,20 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [selectedAction, setSelectedAction] = useState('')
   const [customizeOpen, setCustomizeOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
+  const [accountTab, setAccountTab] = useState<'profile'|'privacy'|'alerts'>('profile')
+  const [profile, setProfile] = useState<any>(() => {
+    try { return { displayName: 'Estudante SinCo', email: '', education: '', interests: '', region: '', ...JSON.parse(localStorage.getItem('sinco-profile') || '{}') } }
+    catch { return { displayName: 'Estudante SinCo', email: '', education: '', interests: '', region: '' } }
+  })
+  const [privacy, setPrivacy] = useState<any>(() => {
+    try { return { aiPersonalization: true, analytics: true, productEmails: false, ...JSON.parse(localStorage.getItem('sinco-privacy') || '{}') } }
+    catch { return { aiPersonalization: true, analytics: true, productEmails: false } }
+  })
+  const [alertPrefs, setAlertPrefs] = useState<any>(() => {
+    try { return { opportunities: true, studyReminders: true, community: false, frequency: 'daily', ...JSON.parse(localStorage.getItem('sinco-alerts') || '{}') } }
+    catch { return { opportunities: true, studyReminders: true, community: false, frequency: 'daily' } }
+  })
   const [preferences, setPreferences] = useState<any>(() => {
     const defaults = { theme: 'light', fontScale: 'normal', widgets: { rhythm: true, questions: true, streak: true, goals: true } }
     try { return { ...defaults, ...JSON.parse(localStorage.getItem('sinco-preferences') || '{}') } }
@@ -141,7 +155,10 @@ export default function App() {
     localStorage.setItem('sinco-preferences', JSON.stringify(preferences))
     document.documentElement.dataset.theme = preferences.theme
     document.documentElement.dataset.font = preferences.fontScale
-  }, [preferences])
+    localStorage.setItem('sinco-profile', JSON.stringify(profile))
+    localStorage.setItem('sinco-privacy', JSON.stringify(privacy))
+    localStorage.setItem('sinco-alerts', JSON.stringify(alertPrefs))
+  }, [preferences, profile, privacy, alertPrefs])
   const toggleWidget = (key: string) => setPreferences((p: any) => ({ ...p, widgets: { ...p.widgets, [key]: !p.widgets[key] } }))
   const currentModule = modules[active]
   const filteredQuick = useMemo(() => currentModule?.quick.filter(item => item.toLowerCase().includes(query.toLowerCase())) ?? [], [currentModule, query])
@@ -157,7 +174,7 @@ export default function App() {
     </aside>
     {mobileOpen && <button className="scrim" onClick={() => setMobileOpen(false)} aria-label="Fechar navegação"/>}
     <main className="main-area">
-      <header className="topbar"><div className="top-left"><button className="icon-btn mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Abrir menu"><Menu size={21}/></button><div className="breadcrumb">SinCo <span>/</span> <strong>{active}</strong></div></div><div className="top-actions"><div className="search-box"><Search size={16}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder={currentModule ? 'Buscar nesta área...' : 'Buscar no SinCo...'} aria-label="Buscar"/></div><button className="icon-btn notification" onClick={() => setNotice(!notice)} aria-label="Notificações"><Bell size={19}/><i/></button><div className="top-avatar">S</div></div></header>
+      <header className="topbar"><div className="top-left"><button className="icon-btn mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Abrir menu"><Menu size={21}/></button><div className="breadcrumb">SinCo <span>/</span> <strong>{active}</strong></div></div><div className="top-actions"><div className="search-box"><Search size={16}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder={currentModule ? 'Buscar nesta área...' : 'Buscar no SinCo...'} aria-label="Buscar"/></div><button className="icon-btn notification" onClick={() => setNotice(!notice)} aria-label="Notificações"><Bell size={19}/><i/></button><button className="top-avatar profile-trigger" onClick={() => { setAccountTab('profile'); setAccountOpen(true) }} aria-label="Abrir meu perfil">{(profile.displayName.trim()[0] || 'S').toUpperCase()}</button></div></header>
       <div className="content">
         {active === 'Início' ? <>
           <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> SUA JORNADA COMEÇA AQUI</div><h1>Seu próximo passo começa <em>agora.</em></h1><p className="welcome-sub">Um plano consistente transforma objetivos em conquistas.</p></div><button className="daily-button" onClick={() => navigate('Preparação')}><CalendarDays size={17}/> Meu plano de hoje</button></div>
