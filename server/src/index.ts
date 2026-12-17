@@ -296,10 +296,20 @@ app.put('/api/account/preferences', async (req, res, next) => {
     if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
     const parsed = z.record(z.string(), z.unknown()).safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Preferências inválidas.' })
+    const alerts = parsed.data.alertPrefs === undefined ? null : z.object({ opportunities:z.boolean(),studyReminders:z.boolean(),community:z.boolean(),frequency:z.enum(['immediate','daily','weekly','off']) }).safeParse(parsed.data.alertPrefs)
+    if (alerts && !alerts.success) return res.status(400).json({ error: 'Preferências de notificação inválidas.' })
     const result = await db.query(
       'INSERT INTO user_preferences(user_id,preferences,updated_at) VALUES($1,$2,NOW()) ON CONFLICT(user_id) DO UPDATE SET preferences=EXCLUDED.preferences,updated_at=NOW() RETURNING preferences',
       [userId, JSON.stringify(parsed.data)],
     )
+    if (alerts?.success) {
+      await db.query(
+        `INSERT INTO notification_preferences(user_id,categories,frequency)
+         VALUES($1,$2::jsonb,$3)
+         ON CONFLICT(user_id) DO UPDATE SET categories=EXCLUDED.categories,frequency=EXCLUDED.frequency,updated_at=NOW()`,
+        [userId,JSON.stringify(alerts.data),alerts.data.frequency],
+      )
+    }
     return res.json({ preferences: result.rows[0].preferences })
   } catch (error) { next(error) }
 })
