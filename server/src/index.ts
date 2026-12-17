@@ -369,6 +369,42 @@ app.delete('/api/opportunities/:id/favorite', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/notifications', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para consultar suas notificações.' })
+    const unreadOnly = req.query.unread === 'true'
+    const result = await db.query(
+      `SELECT id,category,title,body,target_url AS "targetUrl",read_at AS "readAt",created_at AS "createdAt"
+       FROM user_notifications WHERE user_id=$1 AND ($2::boolean=FALSE OR read_at IS NULL)
+       ORDER BY created_at DESC LIMIT 100`,
+      [userId,unreadOnly],
+    )
+    const count = await db.query('SELECT COUNT(*)::int AS total FROM user_notifications WHERE user_id=$1 AND read_at IS NULL',[userId])
+    return res.json({ notifications: result.rows, unreadCount: count.rows[0]?.total ?? 0 })
+  } catch (error) { next(error) }
+})
+
+app.patch('/api/notifications/:notificationId/read', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const id = z.string().uuid().safeParse(req.params.notificationId)
+    if (!id.success) return res.status(400).json({ error: 'Notificação inválida.' })
+    await db.query('UPDATE user_notifications SET read_at=COALESCE(read_at,NOW()) WHERE id=$1 AND user_id=$2',[id.data,userId])
+    return res.status(204).end()
+  } catch (error) { next(error) }
+})
+
+app.post('/api/notifications/read-all', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    await db.query('UPDATE user_notifications SET read_at=NOW() WHERE user_id=$1 AND read_at IS NULL',[userId])
+    return res.status(204).end()
+  } catch (error) { next(error) }
+})
+
 app.get('/api/dashboard/summary', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
