@@ -16,8 +16,9 @@ Requisitos: Node.js 22+, Android Studio, Android SDK e JDK 21.
 2. Gere os arquivos web apontando para a API publicada: `VITE_API_URL=https://sinco-9wjf.onrender.com/api npm run build`.
 3. Gere o projeto nativo: `npx cap add android` (somente na primeira vez).
 4. Sincronize os recursos: `npx cap sync android`.
-5. Abra no Android Studio: `npx cap open android`.
-6. Para gerar APK debug pelo terminal: `cd android && ./gradlew assembleDebug`.
+5. Aplique a atividade Android personalizada que mantém a sessão da API: `mkdir -p android/app/src/main/java/com/sinco/concurseiro && cp native/android/MainActivity.java android/app/src/main/java/com/sinco/concurseiro/MainActivity.java`.
+6. Abra no Android Studio: `npx cap open android`.
+7. Para gerar APK debug pelo terminal: `cd android && ./gradlew assembleDebug`.
 
 ## APK automatizado
 O workflow `.github/workflows/android.yml` compila um APK debug em pushes relevantes para `main` ou manualmente pela aba Actions do GitHub. O APK fica disponível como artefato `sinco-android-debug` por 14 dias.
