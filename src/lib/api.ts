@@ -21,6 +21,7 @@ export const sincoApi = {
     request<{ user: SinCoUser }>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
   me: () => request<{ user: SinCoUser }>('/auth/me'),
   assistantChat: (messages: Array<{ role: 'user'|'assistant'; content: string }>) => request<{ answer: string; model: string }>('/assistant/chat', { method: 'POST', body: JSON.stringify({ messages }) }),
+  analyzeEdict: (data:{filename:string;pageCount:number;text:string}) => request<{analysis:string;model:string;pageCount:number;filename:string}>('/assistant/analyze-edital',{method:'POST',body:JSON.stringify(data)}),
   adminCapabilities: () => request<{ isAdmin: boolean; permissions: string[] }>('/admin/capabilities'),
   adminSources: () => request<{ sources: Array<{ sourceKey: string; institution: string; sourceUrl: string; sourceType: string }> }>('/admin/sources'),
   adminOpportunities: () => request<{ opportunities: Array<Record<string, unknown>> }>('/admin/opportunities'),
