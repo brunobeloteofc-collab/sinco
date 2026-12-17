@@ -32,6 +32,8 @@ services:
         sync: false
       - key: CLOUDFLARE_API_TOKEN
         sync: false
+      - key: SINCO_PLUS_LAUNCH_DATE
+        value: ""
       - key: CLOUDFLARE_TEXT_MODEL
         value: "@cf/google/gemma-3-12b-it"
 
