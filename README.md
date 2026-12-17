@@ -42,6 +42,9 @@ A API usa a porta 4000 por padrão e disponibiliza `GET /api/health`.
 - GET /api/questions e POST /api/questions/:questionId/attempt: questões revisadas e tentativas.
 - GET /api/dashboard/summary: indicadores pessoais de estudo.
 - GET /api/performance: histórico de estudo, tendências diárias, desempenho por disciplina e atividades recentes.
+- GET/POST /api/community/posts e POST /api/community/posts/:postId/report: feed, publicações e denúncias.
+- GET/PATCH /api/admin/community/reports e PATCH /api/admin/community/posts/:postId: fila de moderação e ações administrativas.
+- PATCH/DELETE /api/diary/:entryId: edição e exclusão de registros pessoais.
 - GET /api/notifications, PATCH /api/notifications/:notificationId/read e POST /api/notifications/read-all: central de notificações.
 - GET /api/gamification/summary: saldo SinCoins, conquistas e histórico de recompensas.
 - GET/PATCH /api/alex/profile, GET /api/alex/store e POST /api/alex/store/:itemId/unlock: personalização e inventário cosmético do Alex.
