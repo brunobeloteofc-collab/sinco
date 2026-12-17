@@ -7,7 +7,7 @@ O aplicativo Android usa Capacitor para empacotar a interface React/Vite já com
 - Nome exibido: `SinCo`
 - Origem da API no build Android: `https://sinco-9wjf.onrender.com/api`
 - Navegação e componentes: mesma base React da versão web, com comportamento responsivo e áreas seguras de tela.
-- Sessão nativa: a API aceita as origens `https://localhost` (Android) e `capacitor://localhost` (iOS); cookies de produção usam `SameSite=None; Secure` para permitir sessão autenticada no WebView.
+- Sessão nativa: a API aceita as origens `https://localhost` (Android) e `capacitor://localhost` (iOS); cookies de produção usam `SameSite=None; Secure`. No Android, a atividade nativa habilita cookies de terceiros apenas no WebView do SinCo, pois o host local do app e a API hospedada são origens distintas. A API mantém CORS restrito às origens web e nativas autorizadas.
 
 ## Gerar o projeto Android localmente
 Requisitos: Node.js 22+, Android Studio, Android SDK e JDK 21.
