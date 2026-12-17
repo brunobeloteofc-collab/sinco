@@ -26,6 +26,7 @@ export const sincoApi = {
   savePreferences: (preferences: Record<string, unknown>) => request<{ preferences: Record<string, unknown> }>('/account/preferences', { method: 'PUT', body: JSON.stringify(preferences) }),
   exportAccountData: () => request<Record<string, unknown>>('/account/export'),
   requestAccountDeletion: () => request<{ request: { id: string; status: string; requestedAt: string } }>('/account/deletion-request', { method: 'POST', body: JSON.stringify({ confirm: true }) }),
+  subjects: () => request<{ subjects: Array<{ id: string; name: string; category: string | null }> }>('/subjects'),
   opportunities: (filters: { status?: string; state?: string; q?: string } = {}) => { const params = new URLSearchParams(); Object.entries(filters).forEach(([key,value]) => { if (value) params.set(key,value) }); return request<{ opportunities: Array<Record<string, unknown>> }>(`/opportunities?${params.toString()}`) },
   opportunity: (id: string) => request<{ opportunity: Record<string, unknown> }>(`/opportunities/${id}`),
   favoriteOpportunities: () => request<{ favorites: Array<Record<string, unknown>> }>('/opportunities/favorites'),
