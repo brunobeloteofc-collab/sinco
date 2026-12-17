@@ -1178,7 +1178,8 @@ app.get('/api/admin/sources', async (req, res, next) => {
     if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
     const canManageOpportunities = await hasAdminPermission(userId,'opportunities.manage')
     const canManageQuestions = await hasAdminPermission(userId,'questions.manage')
-    if (!canManageOpportunities && !canManageQuestions) return res.status(403).json({ error: 'Acesso restrito à equipe autorizada.' })
+    const canManageLibrary = await hasAdminPermission(userId,'library.manage')
+    if (!canManageOpportunities && !canManageQuestions && !canManageLibrary) return res.status(403).json({ error: 'Acesso restrito à equipe autorizada.' })
     const result = await db.query('SELECT source_key AS "sourceKey",institution,source_url AS "sourceUrl",source_type AS "sourceType" FROM official_sources WHERE active=TRUE ORDER BY institution')
     return res.json({ sources: result.rows })
   } catch (error) { next(error) }
