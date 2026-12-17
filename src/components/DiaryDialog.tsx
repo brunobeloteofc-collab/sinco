@@ -2,12 +2,13 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { X, Plus, NotebookPen, Pencil, Trash2, Save, ArrowLeft } from 'lucide-react'
 import { sincoApi } from '../lib/api'
 type Entry={id:string;title:string;body:string|null;mood:string|null;createdAt:string}
+type Mood='motivated'|'focused'|'tired'|'anxious'|'neutral'
 const moods:[string,string][]=[['neutral','Neutro'],['motivated','Motivado'],['focused','Concentrado'],['tired','Cansado'],['anxious','Ansioso']]
 export default function DiaryDialog({onClose}:{onClose:()=>void}) {
  const [entries,setEntries]=useState<Entry[]>([])
  const [editing,setEditing]=useState<Entry|null>(null)
  const [creating,setCreating]=useState(false)
- const [form,setForm]=useState({title:'',body:'',mood:'neutral'})
+ const [form,setForm]=useState<{title:string;body:string;mood:Mood}>({title:'',body:'',mood:'neutral'})
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
  async function load(){setBusy(true);setError('');try{const result=await sincoApi.diaryEntries();setEntries(result.entries as Entry[])}catch(e){setError(e instanceof Error?e.message:'Não foi possível carregar o diário.')}finally{setBusy(false)}}
