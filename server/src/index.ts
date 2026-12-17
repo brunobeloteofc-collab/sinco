@@ -318,7 +318,7 @@ app.get('/api/account/export', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
-    const [account, preferences, consents, sessions, diary, attempts, favorites, achievements, wallet, plans, planItems, aiUsage, calendarEvents] = await Promise.all([
+    const [account, preferences, consents, sessions, diary, attempts, favorites, achievements, wallet, plans, planItems, aiUsage, calendarEvents, notificationPrefs] = await Promise.all([
       db.query('SELECT id,email,display_name AS "displayName",profile_data AS "profileData",created_at AS "createdAt" FROM users WHERE id=$1', [userId]),
       db.query('SELECT preferences FROM user_preferences WHERE user_id=$1', [userId]),
       db.query('SELECT consent_type AS type,granted,policy_version AS "policyVersion",recorded_at AS "recordedAt" FROM user_consents WHERE user_id=$1 ORDER BY recorded_at', [userId]),
@@ -332,10 +332,11 @@ app.get('/api/account/export', async (req, res, next) => {
       db.query('SELECT item.id,item.plan_id AS "planId",item.title,item.subject_id AS "subjectId",item.weekday,item.duration_minutes AS "durationMinutes",item.position FROM study_plan_items item JOIN study_plans plan ON plan.id=item.plan_id WHERE plan.user_id=$1 ORDER BY item.weekday,item.position', [userId]),
       db.query('SELECT provider,model,input_characters AS "inputCharacters",output_characters AS "outputCharacters",status,created_at AS "createdAt" FROM ai_usage WHERE user_id=$1 ORDER BY created_at', [userId]),
       db.query('SELECT title,description,event_type AS "eventType",starts_at AS "startsAt",ends_at AS "endsAt",all_day AS "allDay" FROM user_calendar_events WHERE user_id=$1 ORDER BY starts_at', [userId]),
+      db.query('SELECT channels,categories,frequency,updated_at AS "updatedAt" FROM notification_preferences WHERE user_id=$1',[userId]),
     ])
     await db.query("INSERT INTO audit_events(user_id,event_type) VALUES($1,'privacy.data_export')", [userId])
     res.setHeader('Content-Disposition', 'attachment; filename="sinco-dados-pessoais.json"')
-    return res.json({ exportedAt: new Date().toISOString(), account: account.rows[0], preferences: preferences.rows[0]?.preferences ?? {}, consents: consents.rows, studySessions: sessions.rows, studyPlans: plans.rows, studyPlanItems: planItems.rows, diaryEntries: diary.rows, questionAttempts: attempts.rows, opportunityFavorites: favorites.rows, achievements: achievements.rows, sincoins: wallet.rows[0]?.balance ?? 0, aiUsage: aiUsage.rows, calendarEvents: calendarEvents.rows })
+    return res.json({ exportedAt: new Date().toISOString(), account: account.rows[0], preferences: preferences.rows[0]?.preferences ?? {}, consents: consents.rows, studySessions: sessions.rows, studyPlans: plans.rows, studyPlanItems: planItems.rows, diaryEntries: diary.rows, questionAttempts: attempts.rows, opportunityFavorites: favorites.rows, achievements: achievements.rows, sincoins: wallet.rows[0]?.balance ?? 0, aiUsage: aiUsage.rows, calendarEvents: calendarEvents.rows, notificationPreferences: notificationPrefs.rows[0] ?? null })
   } catch (error) { next(error) }
 })
 
