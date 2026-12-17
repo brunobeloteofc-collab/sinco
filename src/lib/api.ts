@@ -1,4 +1,4 @@
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/$/, '')
+const API_URL = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:4000/api')).replace(/\/$/, '')
 export type SinCoUser = { id: string; email: string; displayName: string; createdAt: string }
 export type Opportunity = { id: string; status: string; positionTitle: string; institution: string; state: string | null; municipality: string | null; educationLevel: string | null; applicationsEndAt: string | null; verifiedAt: string | null; noticeUrl: string | null; sourceUrl: string | null }
 
