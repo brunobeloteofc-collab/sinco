@@ -1500,14 +1500,23 @@ app.patch('/api/diary/:entryId', async (req, res, next) => {
     const id = z.string().uuid().safeParse(req.params.entryId)
     const parsed = z.object({
       title: z.string().trim().min(2).max(180).optional(),
-      body: z.string().max(12000).optional(),
+      body: z.string().max(12000).nullable().optional(),
       mood: z.enum(['motivated','focused','tired','anxious','neutral']).nullable().optional(),
     }).strict().refine(value=>Object.keys(value).length>0).safeParse(req.body)
     if (!id.success || !parsed.success) return res.status(400).json({ error: 'Confira os dados do registro.' })
     const result = await db.query(
-      `UPDATE diary_entries SET title=COALESCE($1,title),body=COALESCE($2,body),mood=COALESCE($3,mood),updated_at=NOW()
-       WHERE id=$4 AND user_id=$5 RETURNING id,title,body,mood,created_at AS "createdAt",updated_at AS "updatedAt"`,
-      [parsed.data.title??null,parsed.data.body??null,parsed.data.mood??null,id.data,userId],
+      `UPDATE diary_entries SET
+         title=CASE WHEN $1::boolean THEN $2::text ELSE title END,
+         body=CASE WHEN $3::boolean THEN $4::text ELSE body END,
+         mood=CASE WHEN $5::boolean THEN $6::text ELSE mood END,
+         updated_at=NOW()
+       WHERE id=$7 AND user_id=$8 RETURNING id,title,body,mood,created_at AS "createdAt",updated_at AS "updatedAt"`,
+      [
+        Object.hasOwn(parsed.data,'title'),parsed.data.title ?? null,
+        Object.hasOwn(parsed.data,'body'),parsed.data.body ?? null,
+        Object.hasOwn(parsed.data,'mood'),parsed.data.mood ?? null,
+        id.data,userId,
+      ],
     )
     if (!result.rowCount) return res.status(404).json({ error: 'Registro não encontrado.' })
     return res.json({ entry: result.rows[0] })
