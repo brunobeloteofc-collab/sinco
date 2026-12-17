@@ -699,6 +699,8 @@ app.post('/api/study/sessions', async (req, res, next) => {
     const sessionCount = await db.query('SELECT COUNT(*)::int AS total FROM study_sessions WHERE user_id=$1',[userId])
     if (sessionCount.rows[0]?.total >= 1) await grantAchievement(userId,'first_session').catch(error=>console.error('Falha ao registrar conquista:',error))
     if (sessionCount.rows[0]?.total >= 5) await grantAchievement(userId,'five_sessions').catch(error=>console.error('Falha ao registrar conquista:',error))
+    const studyDays = await db.query("SELECT COUNT(DISTINCT studied_at::date)::int AS total FROM study_sessions WHERE user_id=$1 AND studied_at>=date_trunc('week',NOW())",[userId])
+    if (studyDays.rows[0]?.total >= 5) await grantAchievement(userId,'week_of_learning').catch(error=>console.error('Falha ao registrar conquista:',error))
     return res.status(201).json({ session: result.rows[0] })
   } catch (error) { next(error) }
 })
