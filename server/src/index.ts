@@ -69,6 +69,8 @@ const assistantInput = z.object({
 app.post('/api/assistant/chat', assistantLimiter, async (req, res, next) => {
   const userId = await resolveUserId(req.cookies[cookieName]).catch(() => null)
   if (!userId) return res.status(401).json({ error: 'Entre na sua conta para conversar com o SinCo Assistente.' })
+  const aiConsent = await db.query("SELECT granted FROM user_consents WHERE user_id=$1 AND consent_type='ai_processing' ORDER BY recorded_at DESC LIMIT 1", [userId])
+  if (aiConsent.rows[0]?.granted !== true) return res.status(403).json({ error: 'Autorize o envio das mensagens ao provedor de IA nas opções de privacidade para continuar.' })
   const parsed = assistantInput.safeParse(req.body)
   if (!parsed.success || parsed.data.messages[parsed.data.messages.length - 1]?.role !== 'user') {
     return res.status(400).json({ error: 'Envie uma mensagem válida para continuar.' })
@@ -119,6 +121,8 @@ const editalAnalysisLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 3, st
 app.post('/api/assistant/analyze-edital', editalAnalysisLimiter, async (req, res, next) => {
   const userId = await resolveUserId(req.cookies[cookieName]).catch(() => null)
   if (!userId) return res.status(401).json({ error: 'Entre na sua conta para analisar um edital.' })
+  const aiConsent = await db.query("SELECT granted FROM user_consents WHERE user_id=$1 AND consent_type='ai_processing' ORDER BY recorded_at DESC LIMIT 1", [userId])
+  if (aiConsent.rows[0]?.granted !== true) return res.status(403).json({ error: 'Autorize o envio do texto extraído ao provedor de IA para analisar o edital.' })
   const parsed = z.object({
     filename:z.string().trim().min(1).max(180),
     pageCount:z.number().int().min(1).max(250),
@@ -157,6 +161,33 @@ app.post('/api/assistant/analyze-edital', editalAnalysisLimiter, async (req, res
     await db.query("INSERT INTO ai_usage(user_id,model,input_characters,status) VALUES($1,$2,$3,'error')",[userId,model,inputCharacters]).catch(()=>{})
     next(error)
   }
+})
+
+app.get('/api/account/consents/ai', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const result = await db.query(
+      "SELECT granted FROM user_consents WHERE user_id=$1 AND consent_type='ai_processing' ORDER BY recorded_at DESC LIMIT 1",
+      [userId],
+    )
+    return res.json({ granted: result.rows[0]?.granted === true })
+  } catch (error) { next(error) }
+})
+
+app.put('/api/account/consents/ai', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const parsed = z.object({ granted: z.boolean() }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Escolha uma opção válida de consentimento.' })
+    await db.query(
+      "INSERT INTO user_consents(user_id,consent_type,granted,policy_version) VALUES($1,'ai_processing',$2,'cloudflare-ai-1')",
+      [userId, parsed.data.granted],
+    )
+    await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'privacy.ai_consent_updated',$2::jsonb)", [userId, JSON.stringify({ granted: parsed.data.granted })])
+    return res.json({ granted: parsed.data.granted })
+  } catch (error) { next(error) }
 })
 
 app.get('/api/subjects', async (_req, res, next) => {
