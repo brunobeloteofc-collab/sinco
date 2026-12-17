@@ -432,13 +432,13 @@ app.get('/api/community/groups', async (req, res, next) => {
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) return res.status(401).json({ error: 'Entre para consultar grupos de estudo.' })
     const result = await db.query(
-      `SELECT group.id,group.name,group.description,group.visibility,group.owner_id=$1 AS "isOwner",
+      `SELECT study_group.id,study_group.name,study_group.description,study_group.visibility,study_group.owner_id=$1 AS "isOwner",
         (membership.user_id IS NOT NULL) AS "isMember",owner.display_name AS "ownerName",
-        (SELECT COUNT(*)::int FROM study_group_members member_count WHERE member_count.group_id=group.id) AS "memberCount"
-       FROM study_groups group JOIN users owner ON owner.id=group.owner_id
-       LEFT JOIN study_group_members membership ON membership.group_id=group.id AND membership.user_id=$1
-       WHERE group.visibility='public' OR membership.user_id IS NOT NULL
-       ORDER BY "isMember" DESC,"memberCount" DESC,group.created_at DESC LIMIT 100`,
+        (SELECT COUNT(*)::int FROM study_group_members member_count WHERE member_count.group_id=study_group.id) AS "memberCount"
+       FROM study_groups study_group JOIN users owner ON owner.id=study_group.owner_id
+       LEFT JOIN study_group_members membership ON membership.group_id=study_group.id AND membership.user_id=$1
+       WHERE study_group.visibility='public' OR membership.user_id IS NOT NULL
+       ORDER BY "isMember" DESC,"memberCount" DESC,study_group.created_at DESC LIMIT 100`,
       [userId],
     )
     return res.json({ groups: result.rows })
