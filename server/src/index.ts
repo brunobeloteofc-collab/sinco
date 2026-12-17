@@ -46,8 +46,8 @@ const assistantLimiter = rateLimit({ windowMs: 60 * 1000, limit: 8, standardHead
 const assistantInput = z.object({
   messages: z.array(z.object({
     role: z.enum(['user','assistant']),
-    content: z.string().trim().min(1).max(6000),
-  }).strict()).min(1).max(12),
+    content: z.string().trim().min(1).max(3000),
+  }).strict()).min(1).max(8),
 }).strict()
 
 app.post('/api/assistant/chat', assistantLimiter, async (req, res, next) => {
