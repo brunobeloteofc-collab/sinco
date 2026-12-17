@@ -4,6 +4,13 @@ import { join } from 'node:path'
 import { db } from './db.js'
 
 async function migrate() {
+  const schema = (process.env.SINCO_DB_SCHEMA || 'sinco').replace(/[^a-zA-Z0-9_]/g, '')
+  if (!schema) throw new Error('SINCO_DB_SCHEMA inválido.')
+
+  // The schema is created explicitly; all subsequent connections use it
+  // as their first search_path entry, keeping SinCo tables separate.
+  await db.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`)
+
   const directory = join(process.cwd(), 'server', 'migrations')
   const files = (await readdir(directory)).filter(file => /^\d+_.*\.sql$/.test(file)).sort()
   await db.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
