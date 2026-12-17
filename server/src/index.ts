@@ -220,7 +220,7 @@ app.get('/api/opportunities', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
-app.get('/api/opportunities/:id', async (req, res, next) => {
+app.get('/api/opportunities/:id([0-9a-fA-F-]{36})', async (req, res, next) => {
   try {
     const parsed = z.string().uuid().safeParse(req.params.id)
     if (!parsed.success) return res.status(400).json({ error: 'Identificador inválido.' })
