@@ -16,7 +16,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return response.json() as Promise<T>
 }
 export const sincoApi = {
-  publicConfig: () => request<{ registrationEnabled: boolean }>('/config'),
+  publicConfig: () => request<{ registrationEnabled: boolean; sincoPlusLaunchDate: string | null }>('/config'),
   aiConsent: () => request<{ granted: boolean }>('/account/consents/ai'),
   setAiConsent: (granted: boolean) => request<{ granted: boolean }>('/account/consents/ai', { method: 'PUT', body: JSON.stringify({ granted }) }),
   register: (data: { email: string; password: string; displayName: string; acceptedTerms: true }) =>
