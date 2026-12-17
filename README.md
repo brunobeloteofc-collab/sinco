@@ -43,6 +43,7 @@ A API usa a porta 4000 por padrão e disponibiliza `GET /api/health`.
 - GET /api/dashboard/summary: indicadores pessoais de estudo.
 - GET /api/performance: histórico de estudo, tendências diárias, desempenho por disciplina e atividades recentes.
 - GET/POST /api/community/posts e POST /api/community/posts/:postId/report: feed, publicações e denúncias.
+- GET/POST /api/community/groups, POST /api/community/groups/:groupId/join, POST /api/community/groups/join-by-code e DELETE /api/community/groups/:groupId/leave: grupos públicos e privados, convites e participação.
 - GET/PATCH /api/admin/community/reports e PATCH /api/admin/community/posts/:postId: fila de moderação e ações administrativas.
 - PATCH/DELETE /api/diary/:entryId: edição e exclusão de registros pessoais.
 - GET /api/notifications, PATCH /api/notifications/:notificationId/read e POST /api/notifications/read-all: central de notificações.
