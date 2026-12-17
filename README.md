@@ -33,6 +33,9 @@ A API usa a porta 4000 por padrão e disponibiliza `GET /api/health`.
 - POST /api/account/deletion-request: registra solicitação de exclusão para análise.
 - GET /api/opportunities e GET /api/opportunities/:id: consulta oportunidades cadastradas e verificadas.
 - Rotas de favoritos em /api/opportunities/:id/favorite.
+- GET /api/account/sessions e DELETE /api/account/sessions/:sessionId: consulta e encerramento de sessões.
+- GET/POST /api/study/plans e rotas /api/study/plans/:planId/items: planos e atividades semanais.
+- GET /api/subjects: catálogo inicial de disciplinas.
 - GET/POST /api/study/sessions: histórico e registro de sessões de estudo.
 - GET/POST /api/diary: histórico e registro no diário.
 - GET /api/questions e POST /api/questions/:questionId/attempt: questões revisadas e tentativas.
