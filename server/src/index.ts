@@ -560,7 +560,7 @@ app.get('/api/performance', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) return res.status(401).json({ error: 'Faça login para consultar seu desempenho.' })
-    const [totals,daily,subjects,recent] = await Promise.all([
+    const [totals,daily,subjects,questionSubjects,recent] = await Promise.all([
       db.query(
         `SELECT
           COALESCE(SUM(duration_minutes),0)::int AS "totalMinutes",
@@ -578,16 +578,17 @@ app.get('/api/performance', async (req, res, next) => {
         [userId],
       ),
       db.query(
-        `SELECT COALESCE(subject.name,'Estudo geral') AS subject,
-          COALESCE(SUM(session.duration_minutes),0)::int AS minutes,
-          COUNT(DISTINCT attempt.id)::int AS questions,
-          COUNT(DISTINCT attempt.id) FILTER (WHERE attempt.is_correct=TRUE)::int AS correct
-         FROM study_sessions session
-         LEFT JOIN study_subjects subject ON subject.id=session.subject_id
-         LEFT JOIN question_items question ON question.subject_id=session.subject_id
-         LEFT JOIN question_attempts attempt ON attempt.question_id=question.id AND attempt.user_id=session.user_id
-         WHERE session.user_id=$1
-         GROUP BY subject.name ORDER BY minutes DESC LIMIT 12`,
+        `SELECT COALESCE(subject.name,'Estudo geral') AS subject,SUM(session.duration_minutes)::int AS minutes
+         FROM study_sessions session LEFT JOIN study_subjects subject ON subject.id=session.subject_id
+         WHERE session.user_id=$1 GROUP BY subject.name ORDER BY minutes DESC LIMIT 12`,
+        [userId],
+      ),
+      db.query(
+        `SELECT COALESCE(subject.name,'Sem disciplina') AS subject,COUNT(attempt.id)::int AS questions,
+          COUNT(attempt.id) FILTER (WHERE attempt.is_correct=TRUE)::int AS correct
+         FROM question_attempts attempt JOIN question_items question ON question.id=attempt.question_id
+         LEFT JOIN study_subjects subject ON subject.id=question.subject_id
+         WHERE attempt.user_id=$1 GROUP BY subject.name ORDER BY questions DESC LIMIT 12`,
         [userId],
       ),
       db.query(
@@ -596,7 +597,7 @@ app.get('/api/performance', async (req, res, next) => {
         [userId],
       ),
     ])
-    return res.json({ totals: totals.rows[0], daily: daily.rows, subjects: subjects.rows, recent: recent.rows })
+    return res.json({ totals: totals.rows[0], daily: daily.rows, subjects: subjects.rows, questionSubjects: questionSubjects.rows, recent: recent.rows })
   } catch (error) { next(error) }
 })
 
