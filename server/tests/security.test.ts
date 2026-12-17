@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSessionToken, hashSessionToken, sessionExpiry } from '../src/security.js'
+
+process.env.SESSION_SECRET = 'test-only-session-secret-with-at-least-32-characters'
+const { createSessionToken, hashSessionToken, sessionExpiry } = await import('../src/security.js')
 
 test('session tokens are cryptographically random and URL safe', () => {
   const first = createSessionToken()
