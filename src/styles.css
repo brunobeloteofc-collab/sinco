@@ -49,3 +49,31 @@
 :root[data-font="large"]{font-size:112%}
 :root[data-font="larger"]{font-size:125%}
 @media(max-width:760px){.section-actions{gap:9px;align-items:flex-start;flex-direction:column}.preferences-modal{padding:19px}}
+
+
+/* Account center */
+.profile-trigger{border:0;cursor:pointer;font-family:Manrope;font-weight:800}
+.account-modal{width:min(100%,540px)}
+.account-tabs{display:flex;gap:5px;border-bottom:1px solid #e8edf3;margin:18px 0 8px}
+.account-tabs button{border:0;background:none;padding:10px 13px;color:#8492a5;font:600 11px 'DM Sans';cursor:pointer;border-bottom:2px solid transparent}
+.account-tabs button.selected{color:#294f7a;border-color:#c6a75f}
+.account-form{display:flex;flex-direction:column;gap:11px}
+.account-form>label:not(.privacy-toggle):not(.select-label){display:flex;flex-direction:column;gap:6px;color:#596b83;font-size:10px;font-weight:600}
+.account-form input:not([type=checkbox]),.select-label select{width:100%;border:1px solid #e3e9f0;border-radius:8px;padding:10px 11px;background:#fbfcfe;color:#293c57;font:11px 'DM Sans';outline:none}
+.account-form input:focus,.select-label select:focus{border-color:#7895b7;box-shadow:0 0 0 3px #426b9814}
+.privacy-toggle{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:12px;border:1px solid #e8edf3;border-radius:9px}
+.privacy-toggle span{display:flex;flex-direction:column;gap:4px}
+.privacy-toggle strong{font-size:11px;color:#3c506b}
+.privacy-toggle small{font-size:9px;line-height:1.5;color:#8996a8}
+.privacy-toggle input{accent-color:#315b8c;width:17px;height:17px;flex:none}
+.secondary-action{align-self:flex-start;border:1px solid #dce5ef;background:#f5f8fb;color:#41658f;border-radius:8px;padding:10px 12px;font:600 10px 'DM Sans';cursor:pointer;margin-top:5px}
+.select-label{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#536780;font-size:11px}
+.select-label select{width:auto;min-width:150px}
+:root[data-theme="dark"] .account-tabs{border-color:#30415a}
+:root[data-theme="dark"] .account-tabs button{color:#aebdd1}
+:root[data-theme="dark"] .account-tabs button.selected{color:#e2c77f}
+:root[data-theme="dark"] .account-form>label:not(.privacy-toggle):not(.select-label){color:#c3d0e0}
+:root[data-theme="dark"] .account-form input:not([type=checkbox]),:root[data-theme="dark"] .select-label select{background:#22334b;border-color:#3b506d;color:#e2eaf5}
+:root[data-theme="dark"] .privacy-toggle{border-color:#30415a}
+:root[data-theme="dark"] .privacy-toggle strong{color:#dce5f1}
+:root[data-theme="dark"] .secondary-action{background:#22334b;border-color:#3b506d;color:#dce5f1}
