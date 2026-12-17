@@ -49,6 +49,8 @@ app.post('/api/auth/register', authLimiter, async (req, res, next) => {
         [email, passwordHash, displayName],
       )
       await client.query('INSERT INTO sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)', [created.rows[0].id, hashSessionToken(token), expires])
+      await client.query("INSERT INTO user_consents(user_id,consent_type,granted,policy_version) VALUES ($1,'terms',TRUE,'draft-1'),($1,'privacy',TRUE,'draft-1')", [created.rows[0].id])
+      await client.query("INSERT INTO audit_events(user_id,event_type) VALUES ($1,'account.created')", [created.rows[0].id])
       await client.query('COMMIT')
       setCookie(res, token, expires)
       return res.status(201).json({ user: created.rows[0] })
@@ -71,6 +73,7 @@ app.post('/api/auth/login', authLimiter, async (req, res, next) => {
     const token = createSessionToken()
     const expires = sessionExpiry(days)
     await db.query('INSERT INTO sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)', [user.id, hashSessionToken(token), expires])
+    await db.query("INSERT INTO audit_events(user_id,event_type) VALUES ($1,'auth.login')", [user.id])
     setCookie(res, token, expires)
     return res.json({ user: { id: user.id, email: user.email, displayName: user.displayName, createdAt: user.createdAt } })
   } catch (error) { next(error) }
