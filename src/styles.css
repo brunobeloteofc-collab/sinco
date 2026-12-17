@@ -133,3 +133,20 @@
 .question-footer { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:18px; }
 .question-footer>span { color:var(--muted,#667085); font-size:11px; }
 @media(max-width:600px) { .question-filter { align-items:stretch; flex-direction:column; } .question-filter select { min-width:0; width:100%; } .question-card { padding:14px; } .question-footer { align-items:flex-start; flex-direction:column; } }
+
+.planner-modal { width:min(820px,calc(100vw - 32px)); max-height:min(88vh,900px); overflow:auto; }
+.planner-toolbar { display:flex; align-items:end; justify-content:space-between; gap:12px; margin:18px 0; }
+.planner-toolbar label,.planner-create label { display:grid; gap:6px; color:var(--muted,#667085); font-size:12px; }
+.planner-toolbar select,.planner-fields select,.planner-fields input,.planner-create input,.planner-create label input,.planner-add>input { min-width:0; width:100%; border:1px solid var(--line,#dce2ea); border-radius:10px; padding:10px 12px; background:var(--surface,#fff); color:inherit; font:inherit; }
+.planner-toolbar select { min-width:260px; margin-top:6px; }
+.planner-create,.planner-add { display:grid; gap:11px; padding:17px; border:1px solid var(--line,#e7eaf0); border-radius:13px; }
+.planner-create>strong,.planner-add>strong { display:flex; align-items:center; gap:8px; font-size:14px; }
+.planner-create label { color:var(--muted,#667085); }
+.planner-fields { display:grid; grid-template-columns:1.2fr 1fr 110px; gap:9px; }
+.planner-schedule { display:grid; gap:15px; margin-top:18px; }
+.planner-schedule section h3 { margin:0 0 8px; font-size:13px; }
+.planner-item { display:flex; align-items:center; gap:10px; padding:12px; border:1px solid var(--line,#e7eaf0); border-radius:10px; margin-top:7px; }
+.planner-item>span { display:grid; gap:3px; flex:1; min-width:0; }
+.planner-item strong { font-size:13px; }
+.planner-item small { display:flex; align-items:center; gap:4px; color:var(--muted,#667085); font-size:11px; }
+@media(max-width:600px) { .planner-toolbar select { min-width:0; width:100%; } .planner-fields { grid-template-columns:1fr; } }
