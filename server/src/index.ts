@@ -1124,6 +1124,30 @@ app.delete('/api/study/plans/:planId', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/study/plans/:planId/progress', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para consultar o progresso.' })
+    const planId = z.string().uuid().safeParse(req.params.planId)
+    if (!planId.success) return res.status(400).json({ error: 'Plano inválido.' })
+    const result = await db.query(
+      `SELECT
+        COALESCE(SUM(duration_minutes) FILTER (
+          WHERE studied_at >= date_trunc('week',NOW()) AND studied_at <= NOW()
+        ),0)::int AS "minutesThisWeek",
+        COUNT(*) FILTER (
+          WHERE studied_at >= date_trunc('week',NOW()) AND studied_at <= NOW()
+        )::int AS "sessionsThisWeek"
+       FROM study_sessions
+       WHERE user_id=$1 AND plan_id=$2`,
+      [userId,planId.data],
+    )
+    const owned = await db.query('SELECT 1 FROM study_plans WHERE id=$1 AND user_id=$2',[planId.data,userId])
+    if (!owned.rowCount) return res.status(404).json({ error: 'Plano não encontrado.' })
+    return res.json({ progress: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
 app.get('/api/study/plans/:planId/items', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
