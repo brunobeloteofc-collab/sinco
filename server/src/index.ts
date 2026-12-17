@@ -7,6 +7,7 @@ import cookieParser from 'cookie-parser'
 import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import bcrypt from 'bcryptjs'
+import type { PoolClient } from 'pg'
 import { db } from './db.js'
 import { createSessionToken, hashSessionToken, sessionExpiry } from './security.js'
 
@@ -487,30 +488,31 @@ app.get('/api/alex/store', async (req, res, next) => {
 })
 
 app.post('/api/alex/store/:itemId/unlock', async (req, res, next) => {
-  let client: Awaited<ReturnType<typeof db.connect>> | undefined
+  let client: PoolClient | null = null
   try {
     client = await db.connect()
+    const connection = client
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) { return res.status(401).json({ error: 'Faça login para desbloquear itens.' }) }
     const id = z.string().uuid().safeParse(req.params.itemId)
     if (!id.success) { return res.status(400).json({ error: 'Item inválido.' }) }
-    await client.query('BEGIN')
-    const item = await client.query('SELECT id,name,unlock_cost FROM cosmetic_items WHERE id=$1 AND active=TRUE FOR UPDATE',[id.data])
-    if (!item.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Item não encontrado.' }) }
-    const existing = await client.query('SELECT 1 FROM user_cosmetics WHERE user_id=$1 AND item_id=$2',[userId,id.data])
-    if (existing.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Este item já está no seu inventário.' }) }
-    await client.query('INSERT INTO sincoin_wallets(user_id,balance) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING',[userId])
-    const wallet = await client.query('SELECT balance FROM sincoin_wallets WHERE user_id=$1 FOR UPDATE',[userId])
+    await connection.query('BEGIN')
+    const item = await connection.query('SELECT id,name,unlock_cost FROM cosmetic_items WHERE id=$1 AND active=TRUE FOR UPDATE',[id.data])
+    if (!item.rowCount) { await connection.query('ROLLBACK'); return res.status(404).json({ error: 'Item não encontrado.' }) }
+    const existing = await connection.query('SELECT 1 FROM user_cosmetics WHERE user_id=$1 AND item_id=$2',[userId,id.data])
+    if (existing.rowCount) { await connection.query('ROLLBACK'); return res.status(409).json({ error: 'Este item já está no seu inventário.' }) }
+    await connection.query('INSERT INTO sincoin_wallets(user_id,balance) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING',[userId])
+    const wallet = await connection.query('SELECT balance FROM sincoin_wallets WHERE user_id=$1 FOR UPDATE',[userId])
     const cost = Number(item.rows[0].unlock_cost)
-    if (Number(wallet.rows[0].balance) < cost) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'Saldo insuficiente de SinCoins.' }) }
-    await client.query('INSERT INTO user_cosmetics(user_id,item_id) VALUES($1,$2)',[userId,id.data])
+    if (Number(wallet.rows[0].balance) < cost) { await connection.query('ROLLBACK'); return res.status(400).json({ error: 'Saldo insuficiente de SinCoins.' }) }
+    await connection.query('INSERT INTO user_cosmetics(user_id,item_id) VALUES($1,$2)',[userId,id.data])
     if (cost > 0) {
-      await client.query('UPDATE sincoin_wallets SET balance=balance-$2,updated_at=NOW() WHERE user_id=$1',[userId,cost])
-      await client.query('INSERT INTO sincoin_ledger(user_id,amount,reason,reference_id) VALUES($1,$2,\'cosmetic.purchase\',$3)',[userId,-cost,id.data])
+      await connection.query('UPDATE sincoin_wallets SET balance=balance-$2,updated_at=NOW() WHERE user_id=$1',[userId,cost])
+      await connection.query('INSERT INTO sincoin_ledger(user_id,amount,reason,reference_id) VALUES($1,$2,\'cosmetic.purchase\',$3)',[userId,-cost,id.data])
     }
-    await client.query('INSERT INTO alex_profiles(user_id) VALUES($1) ON CONFLICT(user_id) DO NOTHING',[userId])
-    await client.query("INSERT INTO user_notifications(user_id,category,title,body) VALUES($1,'alex','Novo item desbloqueado',$2)",[userId,item.rows[0].name+' foi adicionado ao seu inventário.'])
-    await client.query('COMMIT')
+    await connection.query('INSERT INTO alex_profiles(user_id) VALUES($1) ON CONFLICT(user_id) DO NOTHING',[userId])
+    await connection.query("INSERT INTO user_notifications(user_id,category,title,body) VALUES($1,'alex','Novo item desbloqueado',$2)",[userId,item.rows[0].name+' foi adicionado ao seu inventário.'])
+    await connection.query('COMMIT')
     return res.status(201).json({ unlocked: true, item: item.rows[0].name, balance: Number(wallet.rows[0].balance)-cost })
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(()=>{})
