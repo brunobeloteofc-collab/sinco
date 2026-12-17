@@ -152,6 +152,87 @@ app.put('/api/account/preferences', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/dashboard/summary', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const result = await db.query(
+      `SELECT
+        COALESCE((SELECT SUM(duration_minutes) FROM study_sessions WHERE user_id=$1 AND studied_at >= date_trunc('week',NOW())),0)::int AS "minutesThisWeek",
+        (SELECT COUNT(*) FROM question_attempts WHERE user_id=$1 AND attempted_at >= date_trunc('week',NOW()))::int AS "questionsThisWeek",
+        (SELECT COUNT(*) FROM question_attempts WHERE user_id=$1 AND is_correct=TRUE AND attempted_at >= date_trunc('week',NOW()))::int AS "correctThisWeek",
+        (SELECT COUNT(*) FROM diary_entries WHERE user_id=$1)::int AS "diaryEntries"`,
+      [userId],
+    )
+    return res.json({ summary: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.get('/api/study/sessions', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const result = await db.query(
+      `SELECT id,title,notes,duration_minutes AS "durationMinutes",studied_at AS "studiedAt",subject_id AS "subjectId"
+       FROM study_sessions WHERE user_id=$1 ORDER BY studied_at DESC LIMIT 100`,
+      [userId],
+    )
+    return res.json({ sessions: result.rows })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/study/sessions', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const parsed = z.object({
+      title: z.string().trim().min(2).max(180),
+      notes: z.string().max(5000).optional(),
+      durationMinutes: z.number().int().min(1).max(1440),
+      subjectId: z.string().uuid().optional(),
+      studiedAt: z.string().datetime().optional(),
+    }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Confira os dados da sessão de estudo.' })
+    const result = await db.query(
+      `INSERT INTO study_sessions(user_id,title,notes,duration_minutes,subject_id,studied_at)
+       VALUES($1,$2,$3,$4,$5,COALESCE($6::timestamptz,NOW()))
+       RETURNING id,title,notes,duration_minutes AS "durationMinutes",studied_at AS "studiedAt",subject_id AS "subjectId"`,
+      [userId,parsed.data.title,parsed.data.notes ?? null,parsed.data.durationMinutes,parsed.data.subjectId ?? null,parsed.data.studiedAt ?? null],
+    )
+    return res.status(201).json({ session: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.get('/api/diary', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const result = await db.query(
+      'SELECT id,title,body,mood,created_at AS "createdAt",updated_at AS "updatedAt" FROM diary_entries WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100',
+      [userId],
+    )
+    return res.json({ entries: result.rows })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/diary', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const parsed = z.object({
+      title: z.string().trim().min(2).max(180),
+      body: z.string().max(12000).optional(),
+      mood: z.enum(['motivated','focused','tired','anxious','neutral']).optional(),
+    }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Confira os dados do registro.' })
+    const result = await db.query(
+      'INSERT INTO diary_entries(user_id,title,body,mood) VALUES($1,$2,$3,$4) RETURNING id,title,body,mood,created_at AS "createdAt"',
+      [userId,parsed.data.title,parsed.data.body ?? null,parsed.data.mood ?? null],
+    )
+    return res.status(201).json({ entry: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
 app.post('/api/auth/logout', async (req, res, next) => {
   try {
     const token = req.cookies[cookieName]
