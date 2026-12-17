@@ -487,8 +487,9 @@ app.get('/api/alex/store', async (req, res, next) => {
 })
 
 app.post('/api/alex/store/:itemId/unlock', async (req, res, next) => {
-  const client = await db.connect()
+  let client: Awaited<ReturnType<typeof db.connect>> | undefined
   try {
+    client = await db.connect()
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) { return res.status(401).json({ error: 'Faça login para desbloquear itens.' }) }
     const id = z.string().uuid().safeParse(req.params.itemId)
@@ -514,7 +515,7 @@ app.post('/api/alex/store/:itemId/unlock', async (req, res, next) => {
   } catch (error) {
     await client.query('ROLLBACK').catch(()=>{})
     next(error)
-  } finally { client.release() }
+  } finally { client?.release() }
 })
 
 app.get('/api/notifications', async (req, res, next) => {
