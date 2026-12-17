@@ -1360,13 +1360,15 @@ app.get('/api/questions', async (req, res, next) => {
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
     const subjectId = typeof req.query.subjectId === 'string' ? req.query.subjectId : null
+    const origin = typeof req.query.origin === 'string' ? req.query.origin : null
     if (subjectId && !z.string().uuid().safeParse(subjectId).success) return res.status(400).json({ error: 'Disciplina inválida.' })
+    if (origin && !['official','generated'].includes(origin)) return res.status(400).json({ error: 'Origem de questão inválida.' })
     const limit = Math.min(Math.max(Number(req.query.limit || 20), 1), 50)
     const result = await db.query(
       `SELECT id,subject_id AS "subjectId",origin,institution,exam_board AS "examBoard",exam_year AS "examYear",statement,alternatives
-       FROM question_items WHERE (origin='official' OR reviewed=TRUE) AND ($1::uuid IS NULL OR subject_id=$1)
+       FROM question_items WHERE (origin='official' OR reviewed=TRUE) AND ($1::uuid IS NULL OR subject_id=$1) AND ($3::varchar IS NULL OR origin=$3)
        ORDER BY created_at DESC LIMIT $2`,
-      [subjectId,limit],
+      [subjectId,limit,origin],
     )
     return res.json({ questions: result.rows })
   } catch (error) { next(error) }
