@@ -22,6 +22,13 @@ app.use(helmet())
 app.use(cors({ origin, credentials: true }))
 app.use(express.json({ limit: '32kb' }))
 app.use(cookieParser())
+app.use((req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store')
+  if (['POST','PUT','PATCH','DELETE'].includes(req.method) && req.headers.origin && req.headers.origin !== origin) {
+    return res.status(403).json({ error: 'Origem da solicitação não autorizada.' })
+  }
+  next()
+})
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false })
 const credentials = z.object({
   email: z.string().trim().email().max(254).transform(v => v.toLowerCase()),
