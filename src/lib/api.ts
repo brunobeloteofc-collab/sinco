@@ -39,6 +39,7 @@ export const sincoApi = {
   createStudyPlan: (data: { title: string; targetExam?: string; targetDate?: string; weeklyMinutes?: number }) => request<{ plan: Record<string, unknown> }>('/study/plans', { method: 'POST', body: JSON.stringify(data) }),
   studyPlanItems: (planId: string) => request<{ items: Array<Record<string, unknown>> }>(`/study/plans/${planId}/items`),
   addStudyPlanItem: (planId: string, data: { title: string; subjectId?: string; weekday?: number; durationMinutes: number; position?: number }) => request<{ item: Record<string, unknown> }>(`/study/plans/${planId}/items`, { method: 'POST', body: JSON.stringify(data) }),
+  removeStudyPlanItem: (planId: string, itemId: string) => request<void>(`/study/plans/${planId}/items/${itemId}`, { method: 'DELETE' }),
   studySessions: () => request<{ sessions: Array<{ id: string; title: string; notes: string | null; durationMinutes: number; studiedAt: string }> }>('/study/sessions'),
   createStudySession: (data: { title: string; notes?: string; durationMinutes: number; studiedAt?: string }) => request<{ session: { id: string; title: string; durationMinutes: number; studiedAt: string } }>('/study/sessions', { method: 'POST', body: JSON.stringify(data) }),
   diaryEntries: () => request<{ entries: Array<{ id: string; title: string; body: string | null; mood: string | null; createdAt: string }> }>('/diary'),
