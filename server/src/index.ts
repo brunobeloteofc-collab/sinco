@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import { randomUUID } from 'node:crypto'
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
@@ -584,13 +585,13 @@ app.post('/api/admin/opportunities', async (req, res, next) => {
     }).strict().safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Confira os dados e a situação da oportunidade.' })
     if (parsed.data.noticeUrl && new URL(parsed.data.noticeUrl).protocol !== 'https:') return res.status(400).json({ error: 'O link do edital deve usar HTTPS.' })
-    const source = await db.query('SELECT institution,source_url FROM official_sources WHERE source_key=$1 AND active=TRUE',[parsed.data.sourceKey])
+    const source = await db.query('SELECT id,institution,source_url FROM official_sources WHERE source_key=$1 AND active=TRUE',[parsed.data.sourceKey])
     if (!source.rowCount) return res.status(400).json({ error: 'Cadastre e ative a fonte oficial antes de publicar a oportunidade.' })
     const result = await db.query(
-      `INSERT INTO opportunities(source_key,institution,position_title,education_level,state_code,municipality,organizer,status,source_url,notice_url,published_at,applications_start_at,applications_end_at,exam_at,verification_note,verified_by,verified_at)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NOW())
+      `INSERT INTO opportunities(source_key,official_source_id,institution,position_title,education_level,state_code,municipality,organizer,status,source_url,notice_url,published_at,applications_start_at,applications_end_at,exam_at,verification_note,verified_by,verified_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,NOW())
        RETURNING id,institution,position_title AS "positionTitle",status,source_url AS "sourceUrl",notice_url AS "noticeUrl",verified_at AS "verifiedAt"`,
-      [parsed.data.sourceKey,source.rows[0].institution,parsed.data.positionTitle,parsed.data.educationLevel??null,parsed.data.state??null,parsed.data.municipality??null,parsed.data.organizer??null,parsed.data.status,source.rows[0].source_url,parsed.data.noticeUrl??null,parsed.data.publishedAt??null,parsed.data.applicationsStartAt??null,parsed.data.applicationsEndAt??null,parsed.data.examAt??null,parsed.data.verificationNote??null,userId],
+      [`${parsed.data.sourceKey}:${randomUUID()}`,source.rows[0].id,source.rows[0].institution,parsed.data.positionTitle,parsed.data.educationLevel??null,parsed.data.state??null,parsed.data.municipality??null,parsed.data.organizer??null,parsed.data.status,source.rows[0].source_url,parsed.data.noticeUrl??null,parsed.data.publishedAt??null,parsed.data.applicationsStartAt??null,parsed.data.applicationsEndAt??null,parsed.data.examAt??null,parsed.data.verificationNote??null,userId],
     )
     await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'opportunity.created',$2::jsonb)",[userId,JSON.stringify({opportunityId:result.rows[0].id,sourceKey:parsed.data.sourceKey})])
     return res.status(201).json({ opportunity: result.rows[0] })
