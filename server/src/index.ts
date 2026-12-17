@@ -1,0 +1,107 @@
+import 'dotenv/config'
+import express from 'express'
+import cors from 'cors'
+import helmet from 'helmet'
+import cookieParser from 'cookie-parser'
+import { rateLimit } from 'express-rate-limit'
+import { z } from 'zod'
+import bcrypt from 'bcryptjs'
+import { db } from './db.js'
+import { createSessionToken, hashSessionToken, sessionExpiry } from './security.js'
+
+const app = express()
+const port = Number(process.env.PORT || 4000)
+const origin = process.env.WEB_ORIGIN || 'http://localhost:5173'
+const cookieName = process.env.COOKIE_NAME || 'sinco_session'
+const days = Math.min(Math.max(Number(process.env.SESSION_DAYS || 7), 1), 30)
+const production = process.env.NODE_ENV === 'production'
+if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) throw new Error('SESSION_SECRET deve conter ao menos 32 caracteres.')
+
+app.disable('x-powered-by')
+app.use(helmet())
+app.use(cors({ origin, credentials: true }))
+app.use(express.json({ limit: '32kb' }))
+app.use(cookieParser())
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false })
+const credentials = z.object({
+  email: z.string().trim().email().max(254).transform(v => v.toLowerCase()),
+  password: z.string().min(12).max(128),
+})
+function setCookie(res: express.Response, token: string, expires: Date) {
+  res.cookie(cookieName, token, { httpOnly: true, secure: production, sameSite: 'lax', expires, path: '/' })
+}
+
+app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'sinco-api' }))
+
+app.post('/api/auth/register', authLimiter, async (req, res, next) => {
+  try {
+    const parsed = credentials.extend({ displayName: z.string().trim().min(2).max(80), acceptedTerms: z.literal(true) }).safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Dados inválidos. A senha deve ter ao menos 12 caracteres e os termos precisam ser aceitos.' })
+    const { email, password, displayName } = parsed.data
+    const passwordHash = await bcrypt.hash(password, 12)
+    const token = createSessionToken()
+    const expires = sessionExpiry(days)
+    const client = await db.connect()
+    try {
+      await client.query('BEGIN')
+      const created = await client.query(
+        'INSERT INTO users (email, password_hash, display_name) VALUES ($1,$2,$3) RETURNING id,email,display_name AS "displayName",created_at AS "createdAt"',
+        [email, passwordHash, displayName],
+      )
+      await client.query('INSERT INTO sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)', [created.rows[0].id, hashSessionToken(token), expires])
+      await client.query('COMMIT')
+      setCookie(res, token, expires)
+      return res.status(201).json({ user: created.rows[0] })
+    } catch (error) {
+      await client.query('ROLLBACK')
+      if ((error as { code?: string }).code === '23505') return res.status(409).json({ error: 'Não foi possível criar a conta com esse e-mail.' })
+      throw error
+    } finally { client.release() }
+  } catch (error) { next(error) }
+})
+
+app.post('/api/auth/login', authLimiter, async (req, res, next) => {
+  try {
+    const parsed = credentials.safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'E-mail ou senha inválidos.' })
+    const { email, password } = parsed.data
+    const result = await db.query('SELECT id,email,password_hash,display_name AS "displayName",created_at AS "createdAt" FROM users WHERE email=$1 AND deleted_at IS NULL', [email])
+    const user = result.rows[0]
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ error: 'E-mail ou senha inválidos.' })
+    const token = createSessionToken()
+    const expires = sessionExpiry(days)
+    await db.query('INSERT INTO sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)', [user.id, hashSessionToken(token), expires])
+    setCookie(res, token, expires)
+    return res.json({ user: { id: user.id, email: user.email, displayName: user.displayName, createdAt: user.createdAt } })
+  } catch (error) { next(error) }
+})
+
+app.get('/api/auth/me', async (req, res, next) => {
+  try {
+    const token = req.cookies[cookieName]
+    if (!token) return res.status(401).json({ error: 'Sessão não encontrada.' })
+    const result = await db.query(
+      `SELECT u.id,u.email,u.display_name AS "displayName",u.created_at AS "createdAt"
+       FROM sessions s JOIN users u ON u.id=s.user_id
+       WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.deleted_at IS NULL`,
+      [hashSessionToken(token)],
+    )
+    if (!result.rows[0]) return res.status(401).json({ error: 'Sessão não encontrada.' })
+    return res.json({ user: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/auth/logout', async (req, res, next) => {
+  try {
+    const token = req.cookies[cookieName]
+    if (token) await db.query('DELETE FROM sessions WHERE token_hash=$1', [hashSessionToken(token)])
+    res.clearCookie(cookieName, { httpOnly: true, secure: production, sameSite: 'lax', path: '/' })
+    return res.status(204).end()
+  } catch (error) { next(error) }
+})
+
+app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error('Erro na API SinCo:', error)
+  res.status(500).json({ error: 'Ocorreu um erro interno. Tente novamente.' })
+})
+app.listen(port, () => console.log(`SinCo API disponível na porta ${port}`))
