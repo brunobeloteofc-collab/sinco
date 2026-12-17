@@ -296,3 +296,15 @@
 .admin-report small { color:var(--muted,#667085); font-size:10px; }
 .admin-report-actions { display:flex; flex-wrap:wrap; gap:7px; }
 .admin-report-actions .secondary-action { padding:7px 9px; font-size:10px; }
+
+.admin-opportunity-list { margin-top:20px; padding-top:15px; border-top:1px solid var(--line,#e7eaf0); }
+.admin-opportunity-list h3 { margin:0; font-size:13px; }
+.admin-managed-opportunity { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:13px 0; border-bottom:1px solid var(--line,#e7eaf0); }
+.admin-managed-opportunity>div:first-child { display:grid; gap:4px; min-width:0; }
+.admin-managed-opportunity strong { font-size:12px; }
+.admin-managed-opportunity p { margin:0; color:var(--muted,#667085); font-size:11px; }
+.admin-managed-opportunity small,.admin-managed-opportunity a { color:var(--muted,#667085); font-size:10px; }
+.admin-managed-opportunity a { color:var(--primary,#376fbe); text-decoration:none; }
+.admin-managed-controls { display:flex; flex-direction:column; gap:6px; flex:0 0 170px; }
+.admin-managed-controls select { min-width:0; padding:8px; border:1px solid var(--line,#dce2ea); border-radius:8px; background:var(--surface,#fff); color:inherit; font-size:10px; }
+@media(max-width:560px) { .admin-managed-opportunity { align-items:flex-start; flex-direction:column; } .admin-managed-controls { width:100%; flex-basis:auto; } }
