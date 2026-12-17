@@ -1,6 +1,6 @@
-# SinCo: implantação de pré-lançamento no Render.
-# Antes de abrir ao público, migre o Postgres para um plano pago com backups
-# e o serviço web para um plano pago. O plano Free não é adequado à produção.
+# SinCo: pré-lançamento usando a infraestrutura PostgreSQL já existente.
+# SinCo usa um schema próprio ("sinco"); não altera as tabelas do SlideCore.
+# Esta configuração é apenas para demonstração: o banco gratuito expira e não tem backups.
 services:
   - type: web
     name: sinco
@@ -15,9 +15,9 @@ services:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
-        fromDatabase:
-          name: sinco-db
-          property: connectionString
+        sync: false
+      - key: SINCO_DB_SCHEMA
+        value: sinco
       - key: SESSION_SECRET
         generateValue: true
       - key: ALLOW_PUBLIC_REGISTRATION
@@ -36,11 +36,3 @@ services:
         value: ""
       - key: CLOUDFLARE_TEXT_MODEL
         value: "@cf/google/gemma-3-12b-it"
-
-databases:
-  - name: sinco-db
-    databaseName: sinco
-    user: sinco
-    region: ohio
-    plan: free
-    ipAllowList: []
