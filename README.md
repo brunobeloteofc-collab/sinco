@@ -46,7 +46,7 @@ A API usa a porta 4000 por padrão e disponibiliza `GET /api/health`.
 A migração inicial cria usuários, sessões, consentimentos, preferências e eventos de auditoria. Os registros de consentimento foram separados dos dados de perfil para permitir trilha de alterações.
 
 ## Estado do projeto
-O dashboard e as preferências visuais já possuem uma camada demonstrativa no navegador. A estrutura de API, autenticação e banco foi adicionada ao repositório, mas ainda precisa ser instalada, compilada e testada com PostgreSQL real. A interface já possui cadastro/login, restauração de sessão e sincronização inicial do perfil e das preferências com a API. Também faltam verificação e recuperação de e-mail, gestão de sessões, fluxos LGPD completos, testes automatizados, integração automatizada de fontes oficiais, aplicação móvel e implantação. Não use esta versão como serviço público até concluir testes, revisão de segurança e configuração de produção.
+O projeto já contém interface web, API Express, migrações PostgreSQL, autenticação por sessão, gestão de perfil e preferências, planos e sessões de estudo, diário, banco de questões revisadas, favoritos de oportunidades, central de notificações, tutoria conversacional Cloudflare Workers AI e rotas administrativas protegidas por permissões. A interface inclui o planejador semanal, prática de questões, consulta de oportunidades, favoritos, notificações e chat do assistente. A IA depende da configuração das credenciais Cloudflare no ambiente do servidor; o chat não mantém histórico persistente e não consulta automaticamente legislação ou editais. O banco de oportunidades e questões depende de cadastro por equipe autorizada; ainda não existe robô de coleta automática. Permanecem pendentes integração de fontes oficiais, verificação e recuperação de e-mail, fluxos LGPD completos, aplicativo móvel, painel administrativo visual, implantação e testes de produção com PostgreSQL real. Não use esta versão como serviço público até concluir testes, revisão de segurança e configuração de produção.
 
 ## Segurança e configuração
 Nunca coloque segredos reais no Git. Em produção, use HTTPS, configure as variáveis no provedor de hospedagem, restrinja a origem web e configure backups e monitoramento do banco.
@@ -54,6 +54,20 @@ Nunca coloque segredos reais no Git. Em produção, use HTTPS, configure as vari
 
 ## Documentos jurídicos
 As minutas em `docs/TERMS_DRAFT.md` e `docs/PRIVACY_DRAFT.md` são rascunhos técnicos para revisão. Não representam documentos jurídicos finais nem devem ser publicados sem completar os dados do controlador, fornecedores, canais de atendimento e regras operacionais.
+
+## Acesso administrativo
+
+As permissões são atribuídas diretamente por operador autorizado no banco, nunca pelo próprio usuário. Após criar a conta administrativa, associe-a ao papel adequado com SQL controlado:
+
+```sql
+INSERT INTO user_admin_roles (user_id, role_id)
+SELECT users.id, roles.id
+FROM users
+JOIN admin_roles roles ON roles.role_key = 'super_admin'
+WHERE users.email = 'EMAIL-ADMINISTRADOR';
+```
+
+Use o e-mail real da conta administrativa somente no ambiente seguro do banco. A API verifica permissões no servidor e registra operações administrativas na trilha de auditoria.
 
 ## Testes
 Execute `npm run test:server` para os testes unitários das utilidades de sessão. Execute `npm run build` e `npm run build:server` antes de cada implantação.
