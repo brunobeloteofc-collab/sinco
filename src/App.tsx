@@ -1,21 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
-import AuthDialog from './components/AuthDialog'
-import LearningDialog from './components/LearningDialog'
-import OpportunityDialog from './components/OpportunityDialog'
-import QuestionPracticeDialog from './components/QuestionPracticeDialog'
-import StudyPlannerDialog from './components/StudyPlannerDialog'
-import AssistantDialog from './components/AssistantDialog'
-import FavoritesDialog from './components/FavoritesDialog'
-import NotificationCenter from './components/NotificationCenter'
-import AdminConsoleDialog from './components/AdminConsoleDialog'
-import AlexWorldDialog from './components/AlexWorldDialog'
-import PerformanceDialog from './components/PerformanceDialog'
-import DiaryDialog from './components/DiaryDialog'
-import CommunityDialog from './components/CommunityDialog'
-import CalendarDialog from './components/CalendarDialog'
-import LibraryDialog from './components/LibraryDialog'
-import EdictReaderDialog from './components/EdictReaderDialog'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { sincoApi, type SinCoUser } from './lib/api'
+
+const AuthDialog = lazy(() => import('./components/AuthDialog'))
+const LearningDialog = lazy(() => import('./components/LearningDialog'))
+const OpportunityDialog = lazy(() => import('./components/OpportunityDialog'))
+const QuestionPracticeDialog = lazy(() => import('./components/QuestionPracticeDialog'))
+const StudyPlannerDialog = lazy(() => import('./components/StudyPlannerDialog'))
+const AssistantDialog = lazy(() => import('./components/AssistantDialog'))
+const FavoritesDialog = lazy(() => import('./components/FavoritesDialog'))
+const NotificationCenter = lazy(() => import('./components/NotificationCenter'))
+const AdminConsoleDialog = lazy(() => import('./components/AdminConsoleDialog'))
+const AlexWorldDialog = lazy(() => import('./components/AlexWorldDialog'))
+const PerformanceDialog = lazy(() => import('./components/PerformanceDialog'))
+const DiaryDialog = lazy(() => import('./components/DiaryDialog'))
+const CommunityDialog = lazy(() => import('./components/CommunityDialog'))
+const CalendarDialog = lazy(() => import('./components/CalendarDialog'))
+const LibraryDialog = lazy(() => import('./components/LibraryDialog'))
+const EdictReaderDialog = lazy(() => import('./components/EdictReaderDialog'))
 import {
   LayoutDashboard, Search, BookOpen, GraduationCap, Library, Users,
   ChartNoAxesCombined, MessageCircle, Bell, CalendarDays, ChevronDown,
@@ -289,6 +290,7 @@ export default function App() {
           <section className="quick-panel"><div><span className="eyebrow">ATALHOS</span><h3>Acesse rapidamente</h3></div><div className="quick-list">{filteredQuick.map(item=><button key={item} onClick={()=>{if(item==='Registrar sessão')setLearningMode('session');else if(active==='Concursos e oportunidades' && item==='Meus acompanhamentos')setFavoritesOpen(true);else if(active==='Concursos e oportunidades')setOpportunitiesOpen(true);else if(active==='Preparação' && item==='Plano semanal')setPlannerOpen(true);else if(active==='Biblioteca')setLibraryOpen(true);else if(active==='Calendário')setCalendarOpen(true);else if(active==='Comunidade')setCommunityOpen(true);else if(active==='Diário do concurseiro' && item==='Ver semana')setPerformanceOpen(true);else if(active==='Diário do concurseiro' && item==='Minhas metas'){setAlexTab('achievements');setAlexOpen(true)}else if(active==='Meu desempenho' && item==='Metas'){setAlexTab('achievements');setAlexOpen(true)}else if(active==='Meu desempenho')setPerformanceOpen(true);else if(active==='SinCo Assistente')setAssistantOpen(true);else if(active==='Mundo do Alex'){setAlexTab(item==='Conquistas'?'achievements':item==='Minha carteira'?'wallet':item==='Personalização'?'alex':'store');setAlexOpen(true)}else setSelectedAction(item)}}>{item}<ArrowUpRight size={13}/></button>)}{filteredQuick.length===0 && <span className="no-results">Nenhum atalho corresponde à busca.</span>}</div></section>
           {selectedAction && <div className="action-notice"><div className="action-notice-icon"><Sparkles size={18}/></div><div><strong>{selectedAction}</strong><p>Esta área está na estrutura inicial do SinCo. A próxima etapa é conectar este módulo aos seus recursos e dados.</p></div><button onClick={()=>setSelectedAction('')} aria-label="Fechar"><X size={17}/></button></div>}
         </> : <div className="module-heading"><div><div className="eyebrow">SINCO</div><h1>{active}</h1><p>Esta área está sendo preparada.</p></div></div>}
+        <Suspense fallback={null}>
         {edictReaderOpen && <EdictReaderDialog onClose={() => setEdictReaderOpen(false)} authenticated={!!authUser} />}
         {libraryOpen && <LibraryDialog onClose={() => setLibraryOpen(false)} />}
         {calendarOpen && <CalendarDialog onClose={() => setCalendarOpen(false)} />}
@@ -305,6 +307,7 @@ export default function App() {
         {opportunitiesOpen && <OpportunityDialog onClose={() => setOpportunitiesOpen(false)} authenticated={!!authUser} />}
         {learningMode && <LearningDialog mode={learningMode} onClose={() => setLearningMode(null)} onSaved={() => { if (authUser) sincoApi.dashboardSummary().then(({summary}) => setSummary(summary)).catch(() => {}) }} />}
         {authOpen && <AuthDialog onClose={() => setAuthOpen(false)} onAuthenticated={user => { setAuthUser(user); setProfile((p: any) => ({ ...p, displayName: user.displayName, email: user.email })) }} />}
+        </Suspense>
         {accountOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAccountOpen(false)}}><section className="preferences-modal account-modal" role="dialog" aria-modal="true" aria-labelledby="account-title">
           <div className="modal-head"><div><span className="eyebrow">CENTRAL DA CONTA</span><h2 id="account-title">Minha conta</h2></div><button className="icon-btn" onClick={()=>setAccountOpen(false)} aria-label="Fechar"><X size={19}/></button></div>
           <div className="account-tabs"><button className={accountTab==='profile'?'selected':''} onClick={()=>setAccountTab('profile')}>Perfil</button><button className={accountTab==='privacy'?'selected':''} onClick={()=>setAccountTab('privacy')}>Privacidade</button><button className={accountTab==='alerts'?'selected':''} onClick={()=>setAccountTab('alerts')}>Alertas</button></div>
