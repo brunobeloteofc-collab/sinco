@@ -1,0 +1,34 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { X, Send, Sparkles, UserRound, Bot, RotateCcw } from 'lucide-react'
+import { sincoApi } from '../lib/api'
+
+type Message={role:'user'|'assistant';content:string}
+export default function AssistantDialog({onClose,authenticated}:{onClose:()=>void;authenticated:boolean}) {
+ const [messages,setMessages]=useState<Message[]>([{role:'assistant',content:'Olá! Sou o SinCo Assistente. Posso ajudar a compreender conteúdos, organizar seus estudos e explicar temas de concursos. Por onde começamos?'}])
+ const [input,setInput]=useState('')
+ const [busy,setBusy]=useState(false)
+ const [error,setError]=useState('')
+ const bottom=useRef<HTMLDivElement>(null)
+ useEffect(()=>{bottom.current?.scrollIntoView({behavior:'smooth'})},[messages,busy])
+ async function submit(e:FormEvent) {
+  e.preventDefault();const content=input.trim()
+  if(!content||busy)return
+  if(!authenticated){setError('Entre na sua conta para conversar com o assistente.');return}
+  const next=[...messages,{role:'user' as const,content}]
+  setMessages(next);setInput('');setBusy(true);setError('')
+  try {const response=await sincoApi.assistantChat(next.slice(-12));setMessages(current=>[...current,{role:'assistant',content:response.answer}])}
+  catch(cause){setError(cause instanceof Error?cause.message:'Não foi possível obter uma resposta.');}
+  finally{setBusy(false)}
+ }
+ return <div className="modal-backdrop assistant-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
+  <section className="preferences-modal assistant-modal" role="dialog" aria-modal="true" aria-labelledby="assistant-title">
+   <div className="modal-head"><div className="assistant-brand"><span className="assistant-brand-icon"><Sparkles size={19}/></span><div><span className="eyebrow">TUTORIA INTELIGENTE</span><h2 id="assistant-title">SinCo Assistente</h2></div></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><X size={19}/></button></div>
+   <div className="assistant-disclaimer">Respostas geradas por IA podem conter erros. Confira leis, editais e informações importantes nas fontes oficiais.</div>
+   <div className="assistant-messages">{messages.map((message,i)=><article className={'assistant-message '+message.role} key={i}><span className="assistant-message-icon">{message.role==='assistant'?<Bot size={16}/>:<UserRound size={16}/>}</span><div className="assistant-message-body"><strong>{message.role==='assistant'?'Alex · SinCo':'Você'}</strong><p>{message.content}</p></div></article>)}{busy&&<article className="assistant-message assistant"><span className="assistant-message-icon"><Bot size={16}/></span><div className="assistant-message-body"><strong>Alex está pensando...</strong><p className="assistant-typing">Preparando uma resposta cuidadosa</p></div></article>}<div ref={bottom}/></div>
+   {!authenticated&&<div className="assistant-login-note">Entre na sua conta para ativar a conversa com IA.</div>}
+   {error&&<p role="alert" className="auth-error">{error}</p>}
+   <form className="assistant-compose" onSubmit={submit}><textarea rows={2} maxLength={6000} value={input} onChange={e=>setInput(e.target.value)} placeholder="Escreva sua dúvida..." disabled={busy||!authenticated}/><button className="primary-action" type="submit" disabled={busy||!input.trim()||!authenticated} aria-label="Enviar mensagem"><Send size={17}/></button></form>
+   <div className="assistant-footer"><span>As conversas desta sessão não são salvas no histórico da conta.</span><button onClick={()=>{setMessages([{role:'assistant',content:'Vamos começar uma nova conversa. Qual é sua dúvida?'}]);setError('')}}><RotateCcw size={13}/> Nova conversa</button></div>
+  </section>
+ </div>
+}
