@@ -331,3 +331,25 @@
 .community-join-code { display:flex; gap:8px; margin:10px 0 14px; }
 .community-join-code input { flex:1; min-width:0; padding:9px 11px; border:1px solid var(--line,#dce2ea); border-radius:9px; background:var(--surface,#fff); color:inherit; font:inherit; font-size:11px; }
 @media(max-width:560px) { .community-join-code { flex-direction:column; } }
+
+.calendar-modal { width:min(850px,calc(100vw - 32px)); max-height:min(88vh,900px); overflow:auto; }
+.calendar-toolbar { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:16px 0; }
+.calendar-toolbar>div { display:flex; align-items:center; gap:9px; }
+.calendar-toolbar strong { font-size:15px; text-transform:capitalize; }
+.calendar-create { display:grid; gap:11px; padding:15px; margin:12px 0; border:1px solid var(--line,#e7eaf0); border-radius:12px; }
+.calendar-create label { display:grid; gap:6px; font-size:12px; }
+.calendar-create input:not([type=checkbox]),.calendar-create select,.calendar-create textarea { width:100%; min-width:0; padding:10px 12px; border:1px solid var(--line,#dce2ea); border-radius:9px; background:var(--surface,#fff); color:inherit; font:inherit; }
+.calendar-create textarea { resize:vertical; }
+.calendar-create .calendar-all-day { display:flex; align-items:center; gap:8px; }
+.calendar-all-day input { width:auto; }
+.calendar-event-list { display:grid; gap:18px; margin-top:18px; }
+.calendar-event-list section h3 { margin:0 0 9px; font-size:12px; text-transform:capitalize; }
+.calendar-event { display:flex; align-items:flex-start; gap:11px; padding:13px; margin-top:7px; border:1px solid var(--line,#e7eaf0); border-radius:11px; }
+.calendar-event-icon { display:grid; place-items:center; flex:0 0 32px; height:32px; border-radius:9px; background:rgba(55,111,190,.09); color:var(--primary,#376fbe); }
+.calendar-event>div { flex:1; min-width:0; display:grid; gap:5px; }
+.calendar-event strong { font-size:13px; }
+.calendar-event p { margin:0; color:var(--muted,#667085); font-size:11px; }
+.calendar-event small { display:flex; align-items:center; gap:5px; color:var(--muted,#667085); font-size:10px; }
+.calendar-event.deadline .calendar-event-icon { color:#b7791f; background:rgba(183,121,31,.10); }
+.calendar-event.exam .calendar-event-icon { color:#7a4ab0; background:rgba(122,74,176,.10); }
+.calendar-event.revision .calendar-event-icon { color:#277c58; background:rgba(39,124,88,.10); }
