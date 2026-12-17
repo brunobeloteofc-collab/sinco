@@ -439,6 +439,62 @@ app.delete('/api/opportunities/:id/favorite', async (req, res, next) => {
 
 const communityPostLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 5, standardHeaders: 'draft-7', legacyHeaders: false })
 
+app.get('/api/library/resources', async (req, res, next) => {
+  try {
+    const category = typeof req.query.category === 'string' ? req.query.category : null
+    const subjectId = typeof req.query.subjectId === 'string' ? req.query.subjectId : null
+    const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0,100) : null
+    if (subjectId && !z.string().uuid().safeParse(subjectId).success) return res.status(400).json({ error: 'Disciplina inválida.' })
+    const result = await db.query(
+      `SELECT resource.id,resource.title,resource.description,resource.category,resource.resource_type AS "resourceType",
+        resource.subject_id AS "subjectId",subject.name AS "subjectName",resource.resource_url AS "resourceUrl",
+        resource.license_note AS "licenseNote",source.institution AS "sourceInstitution",source.source_url AS "sourceUrl"
+       FROM learning_resources resource JOIN official_sources source ON source.id=resource.source_id
+       LEFT JOIN study_subjects subject ON subject.id=resource.subject_id
+       WHERE resource.reviewed=TRUE AND source.active=TRUE
+         AND ($1::varchar IS NULL OR resource.category=$1)
+         AND ($2::uuid IS NULL OR resource.subject_id=$2)
+         AND ($3::text IS NULL OR resource.title ILIKE '%'||$3||'%' OR resource.description ILIKE '%'||$3||'%')
+       ORDER BY resource.title LIMIT 100`,
+      [category,subjectId,search],
+    )
+    return res.json({ resources: result.rows })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/admin/library/resources', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    if (!(await hasAdminPermission(userId,'library.manage'))) return res.status(403).json({ error: 'Acesso restrito à equipe da biblioteca.' })
+    const parsed = z.object({
+      sourceKey:z.string().min(2).max(120),
+      title:z.string().trim().min(2).max(180),
+      description:z.string().max(3000).optional(),
+      category:z.string().trim().min(2).max(80),
+      resourceType:z.enum(['legislation','official_guide','article','video','course','reference']),
+      subjectId:z.string().uuid().optional(),
+      resourceUrl:z.string().url(),
+      licenseNote:z.string().trim().min(3).max(240),
+    }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Confira os dados e a licença do material.' })
+    const url = new URL(parsed.data.resourceUrl)
+    if (url.protocol !== 'https:') return res.status(400).json({ error: 'O material deve utilizar HTTPS.' })
+    const source = await db.query('SELECT id,source_url FROM official_sources WHERE source_key=$1 AND active=TRUE',[parsed.data.sourceKey])
+    if (!source.rowCount) return res.status(400).json({ error: 'Fonte oficial não encontrada ou inativa.' })
+    const sourceHost = new URL(source.rows[0].source_url).hostname
+    if (url.hostname !== sourceHost && !url.hostname.endsWith('.'+sourceHost)) return res.status(400).json({ error: 'O endereço do material deve pertencer ao domínio da fonte oficial cadastrada.' })
+    const result = await db.query(
+      `INSERT INTO learning_resources(title,description,category,resource_type,subject_id,source_id,resource_url,license_note,reviewed,created_by,reviewed_by)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,TRUE,$9,$9)
+       RETURNING id,title,category,resource_type AS "resourceType",resource_url AS "resourceUrl"`,
+      [parsed.data.title,parsed.data.description??null,parsed.data.category,parsed.data.resourceType,parsed.data.subjectId??null,source.rows[0].id,parsed.data.resourceUrl,parsed.data.licenseNote,userId],
+    )
+    await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'library.resource.published',$2::jsonb)",[userId,JSON.stringify({resourceId:result.rows[0].id,sourceKey:parsed.data.sourceKey})])
+    return res.status(201).json({ resource: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
 app.get('/api/community/groups', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
