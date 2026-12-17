@@ -8,3 +8,44 @@
 @media(max-width:1100px){.module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.module-heading{margin:4px 0 25px;padding-bottom:20px}.module-heading h1{font-size:26px}.module-mark{width:45px;height:45px;border-radius:13px}.module-toolbar{align-items:flex-start;gap:10px}.module-toolbar h2{font-size:16px}.module-count{font-size:9px;white-space:nowrap}.module-grid{gap:9px}.module-card{min-height:190px;padding:13px}.module-card h3{font-size:12px;margin-top:13px}.module-card p{font-size:9px}.module-action{font-size:9px}.quick-panel{padding:15px}.quick-list{gap:6px}.quick-list button{font-size:9px;padding:8px}}
 @media(max-width:390px){.module-grid{grid-template-columns:1fr}.module-card{min-height:160px}.module-heading{align-items:flex-start}.module-mark{display:none}}
+
+
+/* Dashboard personalization */
+.section-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.modal-backdrop{position:fixed;inset:0;background:#08152c99;backdrop-filter:blur(3px);z-index:20;display:grid;place-items:center;padding:18px}
+.preferences-modal{width:min(100%,480px);max-height:min(90vh,720px);overflow:auto;background:#fff;border-radius:16px;padding:25px;box-shadow:0 24px 80px #08152c55;color:#263751}
+.modal-head{display:flex;align-items:center;justify-content:space-between}
+.modal-head h2{font:800 22px Manrope;color:#172844;margin:7px 0 0}
+.modal-description{font-size:11px;line-height:1.6;color:#8290a3;margin:13px 0 22px}
+.preferences-modal h3{font:700 12px Manrope;color:#344963;margin:19px 0 9px}
+.preference-list{border:1px solid #e8edf3;border-radius:10px;overflow:hidden}
+.preference-row{min-height:44px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #edf1f5;font-size:11px;color:#536780}
+.preference-row:last-child{border-bottom:0}
+.preference-row input{accent-color:#315b8c;width:16px;height:16px}
+.preference-options{display:flex;gap:8px}
+.preference-options button,.font-row select{border:1px solid #e1e8f0;background:#f8fafc;color:#536780;border-radius:8px;padding:9px 13px;font:600 10px 'DM Sans';cursor:pointer}
+.preference-options button.chosen{border-color:#315b8c;background:#edf3fa;color:#244c78}
+.font-row{margin-top:9px;border:1px solid #e8edf3;border-radius:9px}
+.font-row select{padding:6px 9px}
+.modal-actions{display:flex;justify-content:flex-end;margin-top:20px}
+.primary-action{border:0;border-radius:8px;background:#19375e;color:white;padding:11px 18px;font:700 11px 'DM Sans';cursor:pointer}
+.primary-action:hover{background:#284f7b}
+:root[data-theme="dark"] body{background:#101a2b;color:#dce5f1}
+:root[data-theme="dark"] .main-area{background:#101a2b}
+:root[data-theme="dark"] .topbar,:root[data-theme="dark"] .stat-card,:root[data-theme="dark"] .panel,:root[data-theme="dark"] .module-card,:root[data-theme="dark"] .quick-panel{background:#18263b;border-color:#2a3a52}
+:root[data-theme="dark"] .breadcrumb strong,:root[data-theme="dark"] .section-title h2,:root[data-theme="dark"] .panel-head h3,:root[data-theme="dark"] .op-copy strong,:root[data-theme="dark"] .module-card h3,:root[data-theme="dark"] .quick-panel h3,:root[data-theme="dark"] .module-toolbar h2,:root[data-theme="dark"] .module-heading h1{color:#e2eaf5}
+:root[data-theme="dark"] .search-box{background:#18263b;border-color:#30415a}
+:root[data-theme="dark"] .search-box input{background:transparent;color:#e2eaf5}
+:root[data-theme="dark"] .module-heading{border-color:#2a3a52}
+:root[data-theme="dark"] .stat-card>strong{color:#e2eaf5}
+:root[data-theme="dark"] .stat-foot,:root[data-theme="dark"] .quick-list button{background:#22334b;border-color:#30415a;color:#b6c5d8}
+:root[data-theme="dark"] .opportunity{border-color:#2a3a52}
+:root[data-theme="dark"] .preferences-modal{background:#18263b;color:#dce5f1}
+:root[data-theme="dark"] .modal-head h2,:root[data-theme="dark"] .preferences-modal h3{color:#e2eaf5}
+:root[data-theme="dark"] .preference-list,:root[data-theme="dark"] .font-row{border-color:#30415a}
+:root[data-theme="dark"] .preference-row{border-color:#30415a;color:#c3d0e0}
+:root[data-theme="dark"] .preference-options button,:root[data-theme="dark"] .font-row select{background:#22334b;border-color:#3b506d;color:#dce5f1}
+:root[data-theme="dark"] .preference-options button.chosen{background:#29466b;border-color:#779ac2}
+:root[data-font="large"]{font-size:112%}
+:root[data-font="larger"]{font-size:125%}
+@media(max-width:760px){.section-actions{gap:9px;align-items:flex-start;flex-direction:column}.preferences-modal{padding:19px}}
