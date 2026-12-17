@@ -10,7 +10,8 @@
     "build:server": "tsc -p server/tsconfig.json",
     "start:server": "node server/dist/index.js",
     "preview": "vite preview",
-    "test:server": "tsx --test server/tests/*.test.ts"
+    "test:server": "tsx --test server/tests/*.test.ts",
+    "db:migrate": "tsx server/src/migrate.ts"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
