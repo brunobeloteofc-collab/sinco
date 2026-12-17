@@ -427,6 +427,84 @@ app.delete('/api/opportunities/:id/favorite', async (req, res, next) => {
 
 const communityPostLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 5, standardHeaders: 'draft-7', legacyHeaders: false })
 
+app.get('/api/community/groups', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Entre para consultar grupos de estudo.' })
+    const result = await db.query(
+      `SELECT group.id,group.name,group.description,group.visibility,group.owner_id=$1 AS "isOwner",
+        (membership.user_id IS NOT NULL) AS "isMember",owner.display_name AS "ownerName",
+        (SELECT COUNT(*)::int FROM study_group_members member_count WHERE member_count.group_id=group.id) AS "memberCount"
+       FROM study_groups group JOIN users owner ON owner.id=group.owner_id
+       LEFT JOIN study_group_members membership ON membership.group_id=group.id AND membership.user_id=$1
+       WHERE group.visibility='public' OR membership.user_id IS NOT NULL
+       ORDER BY "isMember" DESC,"memberCount" DESC,group.created_at DESC LIMIT 100`,
+      [userId],
+    )
+    return res.json({ groups: result.rows })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/community/groups', communityPostLimiter, async (req, res, next) => {
+  const client = await db.connect()
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para criar um grupo.' })
+    const parsed = z.object({
+      name: z.string().trim().min(3).max(140),
+      description: z.string().max(2000).optional(),
+      visibility: z.enum(['private','public']).default('private'),
+    }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Confira os dados do grupo.' })
+    await client.query('BEGIN')
+    const group = await client.query(
+      'INSERT INTO study_groups(owner_id,name,description,visibility) VALUES($1,$2,$3,$4) RETURNING id,name,description,visibility,created_at AS "createdAt"',
+      [userId,parsed.data.name,parsed.data.description??null,parsed.data.visibility],
+    )
+    await client.query("INSERT INTO study_group_members(group_id,user_id,member_role) VALUES($1,$2,'owner')",[group.rows[0].id,userId])
+    await client.query('COMMIT')
+    return res.status(201).json({ group: group.rows[0] })
+  } catch (error) {
+    await client.query('ROLLBACK').catch(()=>{})
+    next(error)
+  } finally { client.release() }
+})
+
+app.post('/api/community/groups/:groupId/join', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para participar de grupos.' })
+    const id = z.string().uuid().safeParse(req.params.groupId)
+    if (!id.success) return res.status(400).json({ error: 'Grupo inválido.' })
+    const result = await db.query(
+      `INSERT INTO study_group_members(group_id,user_id,member_role)
+       SELECT id,$2,'member' FROM study_groups WHERE id=$1 AND visibility='public'
+       ON CONFLICT(group_id,user_id) DO NOTHING RETURNING group_id`,
+      [id.data,userId],
+    )
+    if (!result.rowCount) {
+      const existing = await db.query('SELECT visibility FROM study_groups WHERE id=$1',[id.data])
+      if (!existing.rowCount) return res.status(404).json({ error: 'Grupo não encontrado.' })
+      if (existing.rows[0].visibility !== 'public') return res.status(403).json({ error: 'Este grupo é privado e exige convite.' })
+    }
+    return res.status(204).end()
+  } catch (error) { next(error) }
+})
+
+app.delete('/api/community/groups/:groupId/leave', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const id = z.string().uuid().safeParse(req.params.groupId)
+    if (!id.success) return res.status(400).json({ error: 'Grupo inválido.' })
+    const membership = await db.query('SELECT member_role FROM study_group_members WHERE group_id=$1 AND user_id=$2',[id.data,userId])
+    if (!membership.rowCount) return res.status(404).json({ error: 'Você não participa deste grupo.' })
+    if (membership.rows[0].member_role === 'owner') return res.status(400).json({ error: 'O responsável não pode sair sem transferir a propriedade do grupo.' })
+    await db.query('DELETE FROM study_group_members WHERE group_id=$1 AND user_id=$2',[id.data,userId])
+    return res.status(204).end()
+  } catch (error) { next(error) }
+})
+
 app.get('/api/community/posts', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
