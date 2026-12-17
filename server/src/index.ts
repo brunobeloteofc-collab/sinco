@@ -47,7 +47,7 @@ function setCookie(res: express.Response, token: string, expires: Date) {
   res.cookie(cookieName, token, { httpOnly: true, secure: production, sameSite: 'lax', expires, path: '/' })
 }
 
-app.get('/api/config', (_req, res) => res.json({ registrationEnabled: publicRegistrationEnabled }))
+app.get('/api/config', (_req, res) => res.json({ registrationEnabled: publicRegistrationEnabled, sincoPlusLaunchDate: process.env.SINCO_PLUS_LAUNCH_DATE || null }))
 
 app.get('/api/health', async (_req, res) => {
   try {
