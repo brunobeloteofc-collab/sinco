@@ -6,6 +6,7 @@ import QuestionPracticeDialog from './components/QuestionPracticeDialog'
 import StudyPlannerDialog from './components/StudyPlannerDialog'
 import AssistantDialog from './components/AssistantDialog'
 import FavoritesDialog from './components/FavoritesDialog'
+import NotificationCenter from './components/NotificationCenter'
 import { sincoApi, type SinCoUser } from './lib/api'
 import {
   LayoutDashboard, Search, BookOpen, GraduationCap, Library, Users,
@@ -143,6 +144,8 @@ export default function App() {
   const [plannerOpen, setPlannerOpen] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [favoritesOpen, setFavoritesOpen] = useState(false)
+  const [notificationOpen, setNotificationOpen] = useState(false)
+  const [unreadCount, setUnreadCount] = useState(0)
   const [authUser, setAuthUser] = useState<SinCoUser | null>(null)
   const [summary, setSummary] = useState<{minutesThisWeek:number;questionsThisWeek:number;correctThisWeek:number;diaryEntries:number}|null>(null)
   const [featuredOpportunities, setFeaturedOpportunities] = useState<Array<{id:string;institution:string;positionTitle:string;state:string|null;educationLevel:string|null;noticeUrl:string|null;sourceUrl:string|null}>>([])
@@ -170,6 +173,7 @@ export default function App() {
   useEffect(() => { if (authUser) sincoApi.dashboardSummary().then(({summary}) => setSummary(summary)).catch(() => setSummary(null)); else setSummary(null) }, [authUser?.id])
   useEffect(() => { sincoApi.opportunities({status:'applications_open'}).then(({opportunities}) => setFeaturedOpportunities(opportunities as unknown as typeof featuredOpportunities)).catch(() => setFeaturedOpportunities([])) }, [])
   useEffect(() => { if (authUser && accountOpen && accountTab === 'privacy') sincoApi.accountSessions().then(({sessions}) => setSessions(sessions)).catch(() => setSessions([])) }, [authUser?.id, accountOpen, accountTab])
+  useEffect(() => { if (!authUser) { setUnreadCount(0); return } sincoApi.notifications().then(({unreadCount}) => setUnreadCount(unreadCount)).catch(() => setUnreadCount(0)) }, [authUser?.id])
   useEffect(() => {
     if (!authUser) { setRemotePrefsLoaded(false); return }
     setRemotePrefsLoaded(false)
@@ -224,7 +228,7 @@ export default function App() {
     </aside>
     {mobileOpen && <button className="scrim" onClick={() => setMobileOpen(false)} aria-label="Fechar navegação"/>}
     <main className="main-area">
-      <header className="topbar"><div className="top-left"><button className="icon-btn mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Abrir menu"><Menu size={21}/></button><div className="breadcrumb">SinCo <span>/</span> <strong>{active}</strong></div></div><div className="top-actions"><div className="search-box"><Search size={16}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder={currentModule ? 'Buscar nesta área...' : 'Buscar no SinCo...'} aria-label="Buscar"/></div><button className="icon-btn notification" onClick={() => setNotice(!notice)} aria-label="Notificações"><Bell size={19}/><i/></button><button className="top-avatar profile-trigger" onClick={() => { setAccountTab('profile'); setAccountOpen(true) }} aria-label="Abrir meu perfil">{(profile.displayName.trim()[0] || 'S').toUpperCase()}</button></div></header>
+      <header className="topbar"><div className="top-left"><button className="icon-btn mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Abrir menu"><Menu size={21}/></button><div className="breadcrumb">SinCo <span>/</span> <strong>{active}</strong></div></div><div className="top-actions"><div className="search-box"><Search size={16}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder={currentModule ? 'Buscar nesta área...' : 'Buscar no SinCo...'} aria-label="Buscar"/></div><button className="icon-btn notification" onClick={() => setNotificationOpen(true)} aria-label="Notificações"><Bell size={19}/>{unreadCount>0 && <span className="notification-count">{unreadCount>9? "9+" : unreadCount}</span>}</button><button className="top-avatar profile-trigger" onClick={() => { setAccountTab('profile'); setAccountOpen(true) }} aria-label="Abrir meu perfil">{(profile.displayName.trim()[0] || 'S').toUpperCase()}</button></div></header>
       <div className="content">
         {active === 'Início' ? <>
           <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> SUA JORNADA COMEÇA AQUI</div><h1>Seu próximo passo começa <em>agora.</em></h1><p className="welcome-sub">Um plano consistente transforma objetivos em conquistas.</p></div><button className="daily-button" onClick={() => navigate('Preparação')}><CalendarDays size={17}/> Meu plano de hoje</button></div>
@@ -239,6 +243,7 @@ export default function App() {
           <section className="quick-panel"><div><span className="eyebrow">ATALHOS</span><h3>Acesse rapidamente</h3></div><div className="quick-list">{filteredQuick.map(item=><button key={item} onClick={()=>{if(item==='Registrar sessão')setLearningMode('session');else if(active==='Concursos e oportunidades' && item==='Meus acompanhamentos')setFavoritesOpen(true);else if(active==='Concursos e oportunidades')setOpportunitiesOpen(true);else if(active==='Preparação' && item==='Plano semanal')setPlannerOpen(true);else if(active==='SinCo Assistente')setAssistantOpen(true);else setSelectedAction(item)}}>{item}<ArrowUpRight size={13}/></button>)}{filteredQuick.length===0 && <span className="no-results">Nenhum atalho corresponde à busca.</span>}</div></section>
           {selectedAction && <div className="action-notice"><div className="action-notice-icon"><Sparkles size={18}/></div><div><strong>{selectedAction}</strong><p>Esta área está na estrutura inicial do SinCo. A próxima etapa é conectar este módulo aos seus recursos e dados.</p></div><button onClick={()=>setSelectedAction('')} aria-label="Fechar"><X size={17}/></button></div>}
         </> : <div className="module-heading"><div><div className="eyebrow">SINCO</div><h1>{active}</h1><p>Esta área está sendo preparada.</p></div></div>}
+        {notificationOpen && <NotificationCenter onClose={() => setNotificationOpen(false)} authenticated={!!authUser} onUnreadChange={setUnreadCount} />}
         {favoritesOpen && <FavoritesDialog onClose={() => setFavoritesOpen(false)} />}
         {assistantOpen && <AssistantDialog onClose={() => setAssistantOpen(false)} authenticated={!!authUser} />}
         {plannerOpen && <StudyPlannerDialog onClose={() => setPlannerOpen(false)} />}
