@@ -62,7 +62,7 @@ app.post('/api/auth/register', authLimiter, async (req, res, next) => {
         'INSERT INTO users (email, password_hash, display_name) VALUES ($1,$2,$3) RETURNING id,email,display_name AS "displayName",created_at AS "createdAt"',
         [email, passwordHash, displayName],
       )
-      await client.query('INSERT INTO sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)', [created.rows[0].id, hashSessionToken(token), expires])
+      await client.query('INSERT INTO sessions (user_id,token_hash,expires_at,user_agent) VALUES ($1,$2,$3,$4)', [created.rows[0].id, hashSessionToken(token), expires, req.get('user-agent') || null])
       await client.query("INSERT INTO user_consents(user_id,consent_type,granted,policy_version) VALUES ($1,'terms',TRUE,'draft-1'),($1,'privacy',TRUE,'draft-1')", [created.rows[0].id])
       await client.query("INSERT INTO audit_events(user_id,event_type) VALUES ($1,'account.created')", [created.rows[0].id])
       await client.query('COMMIT')
@@ -86,7 +86,7 @@ app.post('/api/auth/login', authLimiter, async (req, res, next) => {
     if (!user || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ error: 'E-mail ou senha inválidos.' })
     const token = createSessionToken()
     const expires = sessionExpiry(days)
-    await db.query('INSERT INTO sessions (user_id,token_hash,expires_at) VALUES ($1,$2,$3)', [user.id, hashSessionToken(token), expires])
+    await db.query('INSERT INTO sessions (user_id,token_hash,expires_at,user_agent) VALUES ($1,$2,$3,$4)', [user.id, hashSessionToken(token), expires, req.get('user-agent') || null])
     await db.query("INSERT INTO audit_events(user_id,event_type) VALUES ($1,'auth.login')", [user.id])
     setCookie(res, token, expires)
     return res.json({ user: { id: user.id, email: user.email, displayName: user.displayName, createdAt: user.createdAt } })
@@ -116,6 +116,32 @@ async function resolveUserId(token: string | undefined) {
   )
   return found.rows[0]?.id as string | undefined
 }
+
+app.get('/api/account/sessions', async (req, res, next) => {
+  try {
+    const token = req.cookies[cookieName]
+    const userId = await resolveUserId(token)
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const result = await db.query(
+      `SELECT id,created_at AS "createdAt",expires_at AS "expiresAt",last_seen_at AS "lastSeenAt",
+        user_agent AS "userAgent",token_hash=$2 AS current
+       FROM sessions WHERE user_id=$1 AND expires_at>NOW() ORDER BY created_at DESC`,
+      [userId,hashSessionToken(token)],
+    )
+    return res.json({ sessions: result.rows })
+  } catch (error) { next(error) }
+})
+
+app.delete('/api/account/sessions/:sessionId', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const parsed = z.string().uuid().safeParse(req.params.sessionId)
+    if (!parsed.success) return res.status(400).json({ error: 'Sessão inválida.' })
+    await db.query('DELETE FROM sessions WHERE id=$1 AND user_id=$2', [parsed.data,userId])
+    return res.status(204).end()
+  } catch (error) { next(error) }
+})
 
 app.get('/api/account/profile', async (req, res, next) => {
   try {
