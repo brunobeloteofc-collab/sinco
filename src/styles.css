@@ -89,3 +89,6 @@
 .session-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line, #e7eaf0); }
 .session-row span { display: grid; gap: 4px; min-width: 0; }
 .session-row small { color: var(--muted, #6b7280); font-size: 11px; overflow-wrap: anywhere; }
+
+.account-form textarea { width: 100%; min-height: 104px; resize: vertical; padding: 12px 13px; border: 1px solid var(--line, #dce2ea); border-radius: 10px; background: var(--surface, #fff); color: var(--text, #182235); font: inherit; }
+.account-form textarea:focus { outline: 2px solid rgba(54, 111, 190, .22); border-color: var(--primary, #376fbe); }
