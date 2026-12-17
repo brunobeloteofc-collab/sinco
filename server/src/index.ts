@@ -63,7 +63,7 @@ app.post('/api/assistant/chat', assistantLimiter, async (req, res, next) => {
   }
   const inputCharacters = parsed.data.messages.reduce((total,message)=>total+message.content.length,0)
   try {
-    const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${encodeURIComponent(model)}`, {
+    const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
