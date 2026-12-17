@@ -425,6 +425,90 @@ app.delete('/api/opportunities/:id/favorite', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+const communityPostLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 5, standardHeaders: 'draft-7', legacyHeaders: false })
+
+app.get('/api/community/posts', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Entre para acessar a comunidade.' })
+    const subjectId = typeof req.query.subjectId === 'string' ? req.query.subjectId : null
+    if (subjectId && !z.string().uuid().safeParse(subjectId).success) return res.status(400).json({ error: 'Disciplina inválida.' })
+    const result = await db.query(
+      `SELECT post.id,post.title,post.body,post.subject_id AS "subjectId",subject.name AS "subjectName",
+        post.created_at AS "createdAt",post.author_id=$1 AS "isMine",author.display_name AS "authorName"
+       FROM community_posts post JOIN users author ON author.id=post.author_id
+       LEFT JOIN study_subjects subject ON subject.id=post.subject_id
+       WHERE post.status='published' AND ($2::uuid IS NULL OR post.subject_id=$2)
+       ORDER BY post.created_at DESC LIMIT 50`,
+      [userId,subjectId],
+    )
+    return res.json({ posts: result.rows })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/community/posts', communityPostLimiter, async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para publicar na comunidade.' })
+    const parsed = z.object({
+      title: z.string().trim().min(4).max(180),
+      body: z.string().trim().min(10).max(12000),
+      subjectId: z.string().uuid().optional(),
+    }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Confira o título e o conteúdo da publicação.' })
+    const result = await db.query(
+      `INSERT INTO community_posts(author_id,subject_id,title,body)
+       VALUES($1,$2,$3,$4)
+       RETURNING id,title,body,subject_id AS "subjectId",created_at AS "createdAt"`,
+      [userId,parsed.data.subjectId??null,parsed.data.title,parsed.data.body],
+    )
+    await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'community.post.created',$2::jsonb)",[userId,JSON.stringify({postId:result.rows[0].id})])
+    return res.status(201).json({ post: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/community/posts/:postId/report', communityPostLimiter, async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para denunciar uma publicação.' })
+    const id = z.string().uuid().safeParse(req.params.postId)
+    const parsed = z.object({
+      reason: z.enum(['spam','harassment','misinformation','copyright','other']),
+      details: z.string().max(2000).optional(),
+    }).strict().safeParse(req.body)
+    if (!id.success || !parsed.success) return res.status(400).json({ error: 'Confira os dados da denúncia.' })
+    const post = await db.query("SELECT id FROM community_posts WHERE id=$1 AND status='published'",[id.data])
+    if (!post.rowCount) return res.status(404).json({ error: 'Publicação não encontrada.' })
+    const result = await db.query(
+      'INSERT INTO community_reports(reporter_id,post_id,reason,details) VALUES($1,$2,$3,$4) RETURNING id,status,created_at AS "createdAt"',
+      [userId,id.data,parsed.data.reason,parsed.data.details??null],
+    )
+    return res.status(201).json({ report: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.patch('/api/admin/community/posts/:postId', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    if (!(await hasAdminPermission(userId,'community.moderate'))) return res.status(403).json({ error: 'Acesso restrito à moderação.' })
+    const id = z.string().uuid().safeParse(req.params.postId)
+    const parsed = z.object({ status: z.enum(['published','hidden','removed']) }).strict().safeParse(req.body)
+    if (!id.success || !parsed.success) return res.status(400).json({ error: 'Situação de moderação inválida.' })
+    const result = await db.query(
+      'UPDATE community_posts SET status=$1,updated_at=NOW() WHERE id=$2 RETURNING id,author_id AS "authorId",title,status',
+      [parsed.data.status,id.data],
+    )
+    if (!result.rowCount) return res.status(404).json({ error: 'Publicação não encontrada.' })
+    if (parsed.data.status !== 'published') await db.query(
+      "INSERT INTO user_notifications(user_id,category,title,body) VALUES($1,'community','Atualização sobre sua publicação',$2)",
+      [result.rows[0].authorId,'A situação da publicação “'+result.rows[0].title+'” foi atualizada pela moderação.'],
+    )
+    await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'community.post.moderated',$2::jsonb)",[userId,JSON.stringify({postId:id.data,status:parsed.data.status})])
+    return res.json({ post: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
 app.get('/api/gamification/summary', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
