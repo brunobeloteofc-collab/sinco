@@ -69,7 +69,10 @@ const assistantInput = z.object({
 app.post('/api/assistant/chat', assistantLimiter, async (req, res, next) => {
   const userId = await resolveUserId(req.cookies[cookieName]).catch(() => null)
   if (!userId) return res.status(401).json({ error: 'Entre na sua conta para conversar com o SinCo Assistente.' })
-  const aiConsent = await db.query("SELECT granted FROM user_consents WHERE user_id=$1 AND consent_type='ai_processing' ORDER BY recorded_at DESC LIMIT 1", [userId])
+  let aiConsent
+  try {
+    aiConsent = await db.query("SELECT granted FROM user_consents WHERE user_id=$1 AND consent_type='ai_processing' ORDER BY recorded_at DESC LIMIT 1", [userId])
+  } catch (error) { return next(error) }
   if (aiConsent.rows[0]?.granted !== true) return res.status(403).json({ error: 'Autorize o envio das mensagens ao provedor de IA nas opções de privacidade para continuar.' })
   const parsed = assistantInput.safeParse(req.body)
   if (!parsed.success || parsed.data.messages[parsed.data.messages.length - 1]?.role !== 'user') {
@@ -121,7 +124,10 @@ const editalAnalysisLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 3, st
 app.post('/api/assistant/analyze-edital', editalAnalysisLimiter, async (req, res, next) => {
   const userId = await resolveUserId(req.cookies[cookieName]).catch(() => null)
   if (!userId) return res.status(401).json({ error: 'Entre na sua conta para analisar um edital.' })
-  const aiConsent = await db.query("SELECT granted FROM user_consents WHERE user_id=$1 AND consent_type='ai_processing' ORDER BY recorded_at DESC LIMIT 1", [userId])
+  let aiConsent
+  try {
+    aiConsent = await db.query("SELECT granted FROM user_consents WHERE user_id=$1 AND consent_type='ai_processing' ORDER BY recorded_at DESC LIMIT 1", [userId])
+  } catch (error) { return next(error) }
   if (aiConsent.rows[0]?.granted !== true) return res.status(403).json({ error: 'Autorize o envio do texto extraído ao provedor de IA para analisar o edital.' })
   const parsed = z.object({
     filename:z.string().trim().min(1).max(180),
