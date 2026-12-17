@@ -185,6 +185,48 @@ async function hasAdminPermission(userId: string, permission: string) {
   return Boolean(result.rowCount)
 }
 
+async function awardActivityReward(userId: string, reason: string, referenceId: string, amount: number) {
+  const client = await db.connect()
+  try {
+    await client.query('BEGIN')
+    await client.query('INSERT INTO sincoin_wallets(user_id,balance) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING',[userId])
+    const daily = await client.query(
+      "SELECT COALESCE(SUM(amount),0)::int AS total FROM sincoin_ledger WHERE user_id=$1 AND reason LIKE 'activity.%' AND created_at>=CURRENT_DATE",
+      [userId],
+    )
+    const remaining = Math.max(0,20-Number(daily.rows[0]?.total ?? 0))
+    const reward = Math.min(amount,remaining)
+    if (reward > 0) {
+      const inserted = await client.query(
+        'INSERT INTO sincoin_ledger(user_id,amount,reason,reference_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id',
+        [userId,reward,reason,referenceId],
+      )
+      if (inserted.rowCount) await client.query('UPDATE sincoin_wallets SET balance=balance+$2,updated_at=NOW() WHERE user_id=$1',[userId,reward])
+    }
+    await client.query('COMMIT')
+    return reward
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally { client.release() }
+}
+
+async function grantAchievement(userId: string, achievementKey: string) {
+  const result = await db.query(
+    `INSERT INTO user_achievements(user_id,achievement_id)
+     SELECT $1,id FROM achievements WHERE achievement_key=$2 AND active=TRUE
+     ON CONFLICT DO NOTHING RETURNING achievement_id`,
+    [userId,achievementKey],
+  )
+  if (result.rowCount) {
+    const achievement = await db.query('SELECT title,description FROM achievements WHERE id=$1',[result.rows[0].achievement_id])
+    if (achievement.rows[0]) await db.query(
+      "INSERT INTO user_notifications(user_id,category,title,body) VALUES($1,'achievements',$2,$3)",
+      [userId,'Nova conquista: '+achievement.rows[0].title,achievement.rows[0].description],
+    )
+  }
+}
+
 app.get('/api/account/sessions', async (req, res, next) => {
   try {
     const token = req.cookies[cookieName]
