@@ -40,5 +40,8 @@
     "@types/react-dom": "latest",
     "tsx": "^4.19.2",
     "typescript": "latest"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }
