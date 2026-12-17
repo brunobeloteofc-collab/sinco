@@ -40,6 +40,60 @@ function setCookie(res: express.Response, token: string, expires: Date) {
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'sinco-api' }))
 
+const assistantLimiter = rateLimit({ windowMs: 60 * 1000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false })
+const assistantInput = z.object({
+  messages: z.array(z.object({
+    role: z.enum(['user','assistant']),
+    content: z.string().trim().min(1).max(6000),
+  }).strict()).min(1).max(12),
+}).strict()
+
+app.post('/api/assistant/chat', assistantLimiter, async (req, res, next) => {
+  const userId = await resolveUserId(req.cookies[cookieName]).catch(() => null)
+  if (!userId) return res.status(401).json({ error: 'Entre na sua conta para conversar com o SinCo Assistente.' })
+  const parsed = assistantInput.safeParse(req.body)
+  if (!parsed.success || parsed.data.messages[parsed.data.messages.length - 1]?.role !== 'user') {
+    return res.status(400).json({ error: 'Envie uma mensagem válida para continuar.' })
+  }
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN
+  const model = process.env.CLOUDFLARE_TEXT_MODEL
+  if (!accountId || !apiToken || !model) {
+    return res.status(503).json({ error: 'O assistente ainda não está configurado. Tente novamente mais tarde.' })
+  }
+  const inputCharacters = parsed.data.messages.reduce((total,message)=>total+message.content.length,0)
+  try {
+    const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${encodeURIComponent(model)}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: [
+          { role: 'system', content: 'Você é o SinCo Assistente, tutor educacional para concursos públicos brasileiros. Explique com clareza, didática e respeito. Diferencie lei, jurisprudência, doutrina e opinião. Não invente artigos, precedentes, editais, prazos, vagas ou fontes. Quando a informação depender de atualização, deixe claro que precisa ser conferida em fonte oficial. Em temas jurídicos, não substitua orientação profissional nem prometa resultado. Se não souber, diga isso. Responda em português do Brasil, organize respostas longas e use exemplos didáticos.' },
+          ...parsed.data.messages,
+        ],
+        max_tokens: 1200,
+      }),
+      signal: AbortSignal.timeout(45000),
+    })
+    const payload = await response.json() as { success?: boolean; errors?: Array<{message?:string}>; result?: { response?: string; output?: string } }
+    if (!response.ok || payload.success === false) {
+      await db.query("INSERT INTO ai_usage(user_id,model,input_characters,status) VALUES($1,$2,$3,'error')",[userId,model,inputCharacters]).catch(()=>{})
+      return res.status(502).json({ error: 'O serviço de IA não conseguiu responder agora. Tente novamente.' })
+    }
+    const answer = payload.result?.response || payload.result?.output
+    if (typeof answer !== 'string' || !answer.trim()) {
+      await db.query("INSERT INTO ai_usage(user_id,model,input_characters,status) VALUES($1,$2,$3,'error')",[userId,model,inputCharacters]).catch(()=>{})
+      return res.status(502).json({ error: 'A resposta do assistente veio vazia. Tente novamente.' })
+    }
+    await db.query("INSERT INTO ai_usage(user_id,model,input_characters,output_characters,status) VALUES($1,$2,$3,$4,'success')",[userId,model,inputCharacters,answer.length])
+    return res.json({ answer, model })
+  } catch (error) {
+    await db.query("INSERT INTO ai_usage(user_id,model,input_characters,status) VALUES($1,$2,$3,'error')",[userId,model,inputCharacters]).catch(()=>{})
+    next(error)
+  }
+})
+
+
 app.get('/api/subjects', async (_req, res, next) => {
   try {
     const result = await db.query('SELECT id,name,category FROM study_subjects ORDER BY category,name')
