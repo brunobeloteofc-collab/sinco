@@ -20,7 +20,7 @@ export default function AdminConsoleDialog({onClose,permissions}:{onClose:()=>vo
  const [success,setSuccess]=useState('')
  const [opportunity,setOpportunity]=useState({sourceKey:'',positionTitle:'',educationLevel:'Ensino médio',state:'SP',municipality:'',organizer:'',status:'applications_open',publishedAt:'',applicationsStartAt:'',applicationsEndAt:'',examAt:'',noticeUrl:'',verificationNote:''})
  const [question,setQuestion]=useState({subjectId:'',origin:'generated',sourceKey:'',examBoard:'',examYear:'',statement:'',alternatives:'A|\nB|\nC|\nD|',answerKey:'A',explanation:''})
- useEffect(()=>{Promise.all([sincoApi.adminSources(),sincoApi.subjects()]).then(([s,d])=>{setSources(s.sources);setSubjects(d.subjects);if(s.sources[0])setOpportunity(p=>({...p,sourceKey:s.sources[0].sourceKey}))}).catch(e=>setError(e.message))},[])
+ useEffect(()=>{if(!canOpp&&!canQuestions)return;Promise.all([sincoApi.adminSources(),sincoApi.subjects()]).then(([s,d])=>{setSources(s.sources);setSubjects(d.subjects);if(s.sources[0])setOpportunity(p=>({...p,sourceKey:s.sources[0].sourceKey}))}).catch(e=>setError(e.message))},[canOpp,canQuestions])
  async function loadReports(){try{const result=await sincoApi.communityReports();setReports(result.reports as Report[])}catch(e){setError(e instanceof Error?e.message:'Não foi possível carregar as denúncias.')}}
  useEffect(()=>{if(canCommunity)loadReports()},[canCommunity])
  async function loadManaged(){if(!canOpp)return;try{const result=await sincoApi.adminOpportunities();setManagedOpportunities(result.opportunities as ManagedOpportunity[])}catch(e){setError(e instanceof Error?e.message:'Não foi possível carregar oportunidades cadastradas.')}}
