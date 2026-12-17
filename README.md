@@ -14,10 +14,11 @@ Requisitos: Node.js 20+ e PostgreSQL.
 
 1. Instale dependências: `npm install`.
 2. Copie `.env.example` para `.env`.
-3. Configure `DATABASE_URL`, `WEB_ORIGIN` e um `SESSION_SECRET` aleatório com pelo menos 32 caracteres.
-4. Crie o banco e aplique a migração: `psql "$DATABASE_URL" -f server/migrations/001_initial.sql`.
-5. Inicie a API: `npm run dev:server`.
-6. Em outro terminal, inicie a interface: `npm run dev`.
+3. Inicie PostgreSQL local com `docker compose up -d database` ou use uma instância PostgreSQL existente.
+4. Configure `DATABASE_URL=postgresql://sinco:local-sinco-dev@localhost:5432/sinco`, `WEB_ORIGIN` e um `SESSION_SECRET` aleatório com pelo menos 32 caracteres.
+5. Aplique as migrações em ordem: `001_initial.sql`, `002_learning_core.sql` e `003_community_gamification_sources.sql`.
+6. Inicie a API: `npm run dev:server`.
+7. Em outro terminal, inicie a interface: `npm run dev`.
 
 A API usa a porta 4000 por padrão e disponibiliza `GET /api/health`.
 
@@ -35,3 +36,10 @@ O dashboard e as preferências visuais já possuem uma camada demonstrativa no n
 
 ## Segurança e configuração
 Nunca coloque segredos reais no Git. Em produção, use HTTPS, configure as variáveis no provedor de hospedagem, restrinja a origem web e configure backups e monitoramento do banco.
+
+
+## Documentos jurídicos
+As minutas em `docs/TERMS_DRAFT.md` e `docs/PRIVACY_DRAFT.md` são rascunhos técnicos para revisão. Não representam documentos jurídicos finais nem devem ser publicados sem completar os dados do controlador, fornecedores, canais de atendimento e regras operacionais.
+
+## Testes
+Execute `npm run test:server` para os testes unitários das utilidades de sessão. Execute `npm run build` e `npm run build:server` antes de cada implantação.
