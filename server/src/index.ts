@@ -173,6 +173,17 @@ async function resolveUserId(token: string | undefined) {
   return found.rows[0]?.id as string | undefined
 }
 
+async function hasAdminPermission(userId: string, permission: string) {
+  const result = await db.query(
+    `SELECT 1 FROM user_admin_roles uar
+     JOIN admin_roles ar ON ar.id=uar.role_id
+     WHERE uar.user_id=$1 AND (ar.role_key='super_admin' OR ar.permissions ? '*' OR ar.permissions ? $2)
+     LIMIT 1`,
+    [userId,permission],
+  )
+  return Boolean(result.rowCount)
+}
+
 app.get('/api/account/sessions', async (req, res, next) => {
   try {
     const token = req.cookies[cookieName]
