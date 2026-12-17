@@ -1377,7 +1377,7 @@ app.get('/api/questions', async (req, res, next) => {
     if (origin && !['official','generated'].includes(origin)) return res.status(400).json({ error: 'Origem de questão inválida.' })
     const limit = Math.min(Math.max(Number(req.query.limit || 20), 1), 50)
     const result = await db.query(
-      `SELECT id,subject_id AS "subjectId",origin,institution,exam_board AS "examBoard",exam_year AS "examYear",statement,alternatives
+      `SELECT id,subject_id AS "subjectId",origin,institution,exam_board AS "examBoard",exam_year AS "examYear",statement,alternatives,source_url AS "sourceUrl"
        FROM question_items WHERE (origin='official' OR reviewed=TRUE) AND ($1::uuid IS NULL OR subject_id=$1) AND ($3::varchar IS NULL OR origin=$3)
        ORDER BY created_at DESC LIMIT $2`,
       [subjectId,limit,origin],
