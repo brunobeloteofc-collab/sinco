@@ -23,7 +23,7 @@ export default function StudyPlannerDialog({onClose}:{onClose:()=>void}) {
   finally{setBusy(false)}
  }
  useEffect(()=>{loadPlans()},[])
- useEffect(()=>{if(!selected){setItems([]);setWeeklyStudied(0);return}Promise.all([sincoApi.studyPlanItems(selected),sincoApi.studySessions(selected)]).then(([planItems,history])=>{setItems(planItems.items as Item[]);const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-((start.getDay()+6)%7));setWeeklyStudied(history.sessions.filter(session=>new Date(session.studiedAt)>=start).reduce((total,session)=>total+session.durationMinutes,0))}).catch(e=>setError(e instanceof Error?e.message:'Não foi possível carregar o progresso do plano.'))},[selected])
+ useEffect(()=>{if(!selected){setItems([]);setWeeklyStudied(0);return}Promise.all([sincoApi.studyPlanItems(selected),sincoApi.studySessions(selected)]).then(([planItems,history])=>{setItems(planItems.items as Item[]);const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-((start.getDay()+6)%7));setWeeklyStudied(history.sessions.filter(session=>{const studiedAt=new Date(session.studiedAt);return studiedAt>=start&&studiedAt<=new Date()}).reduce((total,session)=>total+session.durationMinutes,0))}).catch(e=>setError(e instanceof Error?e.message:'Não foi possível carregar o progresso do plano.'))},[selected])
  async function createItem(e:FormEvent) {
   e.preventDefault();if(!selected)return;setBusy(true);setError('')
   try {await sincoApi.addStudyPlanItem(selected,{title:form.title,subjectId:form.subjectId||undefined,weekday:Number(form.weekday),durationMinutes:Number(form.durationMinutes),position:items.length});setForm(p=>({...p,title:''}));const result=await sincoApi.studyPlanItems(selected);setItems(result.items as Item[])}
