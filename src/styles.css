@@ -83,3 +83,9 @@
 .account-form input:disabled, .primary-action:disabled { opacity: .65; cursor: wait; }
 
 .danger-action { color: #b42318; border-color: #fecdca; }
+
+.session-list { margin: 18px 0; padding-top: 14px; border-top: 1px solid var(--line, #e7eaf0); }
+.session-list h3 { margin: 0 0 10px; font-size: 14px; }
+.session-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line, #e7eaf0); }
+.session-row span { display: grid; gap: 4px; min-width: 0; }
+.session-row small { color: var(--muted, #6b7280); font-size: 11px; overflow-wrap: anywhere; }
