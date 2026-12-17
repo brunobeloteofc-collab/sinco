@@ -1,33 +1,37 @@
 # SinCo
 
-Primeiro scaffold do aplicativo SinCo, uma plataforma inteligente de preparação para concursos públicos.
+Plataforma inteligente de preparação para concursos públicos. O repositório reúne a interface web e a primeira estrutura de API.
 
-## Stack inicial
-- React + TypeScript
-- Vite
-- Lucide React
-- CSS responsivo
+## Tecnologias
+- Web: React, TypeScript e Vite
+- API: Node.js, Express e TypeScript
+- Dados: PostgreSQL
+- Segurança inicial: bcrypt para senhas, tokens de sessão aleatórios armazenados somente como HMAC, cookies HttpOnly, Helmet, CORS restrito e limitação de tentativas de autenticação.
 
-## Rodar localmente
-Requer Node.js 20+.
+## Desenvolvimento local
 
-```bash
-npm install
-npm run dev
-```
+Requisitos: Node.js 20+ e PostgreSQL.
 
-Para validar a compilação:
+1. Instale dependências: `npm install`.
+2. Copie `.env.example` para `.env`.
+3. Configure `DATABASE_URL`, `WEB_ORIGIN` e um `SESSION_SECRET` aleatório com pelo menos 32 caracteres.
+4. Crie o banco e aplique a migração: `psql "$DATABASE_URL" -f server/migrations/001_initial.sql`.
+5. Inicie a API: `npm run dev:server`.
+6. Em outro terminal, inicie a interface: `npm run dev`.
 
-```bash
-npm run build
-```
+A API usa a porta 4000 por padrão e disponibiliza `GET /api/health`.
 
-## Estado atual
-Este repositório inicial contém somente a camada visual demonstrativa do dashboard. Os dados exibidos são exemplos, não informações oficiais ou dados reais de concursos. Ainda não há autenticação, banco de dados, backend, monitoramento oficial ou integração de IA.
+## Endpoints iniciais
+- `POST /api/auth/register`: cria conta e sessão. Exige aceite explícito dos termos e senha com no mínimo 12 caracteres.
+- `POST /api/auth/login`: autentica e cria sessão.
+- `GET /api/auth/me`: consulta a sessão atual.
+- `POST /api/auth/logout`: encerra a sessão atual.
 
-## Próximas etapas
-1. Criar componentes e rotas por departamento.
-2. Definir backend/API e modelo de dados.
-3. Implementar autenticação, perfis e preferências.
-4. Integrar fontes oficiais e validação de oportunidades.
-5. Integrar SinCo Assistente e demais módulos.
+## Banco de dados
+A migração inicial cria usuários, sessões, consentimentos, preferências e eventos de auditoria. Os registros de consentimento foram separados dos dados de perfil para permitir trilha de alterações.
+
+## Estado do projeto
+O dashboard e as preferências visuais já possuem uma camada demonstrativa no navegador. A estrutura de API, autenticação e banco foi adicionada ao repositório, mas ainda precisa ser instalada, compilada e testada com PostgreSQL real. O modal de conta da interface ainda não foi conectado aos endpoints. Também faltam verificação e recuperação de e-mail, gestão de sessões, fluxos LGPD completos, testes automatizados, integração de fontes oficiais, IA e implantação. Não use esta versão como serviço público até concluir testes, revisão de segurança e configuração de produção.
+
+## Segurança e configuração
+Nunca coloque segredos reais no Git. Em produção, use HTTPS, configure as variáveis no provedor de hospedagem, restrinja a origem web e configure backups e monitoramento do banco.
