@@ -91,6 +91,64 @@ app.get('/api/auth/me', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+async function resolveUserId(token: string | undefined) {
+  if (!token) return null
+  const found = await db.query(
+    'SELECT u.id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.deleted_at IS NULL',
+    [hashSessionToken(token)],
+  )
+  return found.rows[0]?.id as string | undefined
+}
+
+app.get('/api/account/profile', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const result = await db.query(
+      'SELECT id,email,display_name AS "displayName",created_at AS "createdAt" FROM users WHERE id=$1',
+      [userId],
+    )
+    return res.json({ profile: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.patch('/api/account/profile', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const parsed = z.object({ displayName: z.string().trim().min(2).max(80) }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Nome de exibição inválido.' })
+    const result = await db.query(
+      'UPDATE users SET display_name=$1,updated_at=NOW() WHERE id=$2 RETURNING id,email,display_name AS "displayName",created_at AS "createdAt"',
+      [parsed.data.displayName, userId],
+    )
+    return res.json({ profile: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.get('/api/account/preferences', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const result = await db.query('SELECT preferences FROM user_preferences WHERE user_id=$1', [userId])
+    return res.json({ preferences: result.rows[0]?.preferences ?? {} })
+  } catch (error) { next(error) }
+})
+
+app.put('/api/account/preferences', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const parsed = z.record(z.string(), z.unknown()).safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Preferências inválidas.' })
+    const result = await db.query(
+      'INSERT INTO user_preferences(user_id,preferences,updated_at) VALUES($1,$2,NOW()) ON CONFLICT(user_id) DO UPDATE SET preferences=EXCLUDED.preferences,updated_at=NOW() RETURNING preferences',
+      [userId, JSON.stringify(parsed.data)],
+    )
+    return res.json({ preferences: result.rows[0].preferences })
+  } catch (error) { next(error) }
+})
+
 app.post('/api/auth/logout', async (req, res, next) => {
   try {
     const token = req.cookies[cookieName]
