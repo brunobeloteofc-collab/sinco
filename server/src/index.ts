@@ -904,6 +904,21 @@ app.get('/api/admin/sources', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/admin/opportunities', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    if (!(await hasAdminPermission(userId,'opportunities.manage'))) return res.status(403).json({ error: 'Acesso restrito à equipe autorizada.' })
+    const result = await db.query(
+      `SELECT id,institution,position_title AS "positionTitle",status,state_code AS state,
+        applications_end_at AS "applicationsEndAt",notice_url AS "noticeUrl",verified_at AS "verifiedAt",
+        verification_note AS "verificationNote"
+       FROM opportunities ORDER BY verified_at DESC NULLS LAST LIMIT 100`,
+    )
+    return res.json({ opportunities: result.rows })
+  } catch (error) { next(error) }
+})
+
 app.post('/api/admin/opportunities', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
