@@ -1188,10 +1188,12 @@ app.get('/api/study/sessions', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const planId = typeof req.query.planId === 'string' ? req.query.planId : null
+    if (planId && !z.string().uuid().safeParse(planId).success) return res.status(400).json({ error: 'Plano inválido.' })
     const result = await db.query(
-      `SELECT id,title,notes,duration_minutes AS "durationMinutes",studied_at AS "studiedAt",subject_id AS "subjectId"
-       FROM study_sessions WHERE user_id=$1 ORDER BY studied_at DESC LIMIT 100`,
-      [userId],
+      `SELECT id,title,notes,duration_minutes AS "durationMinutes",studied_at AS "studiedAt",subject_id AS "subjectId",plan_id AS "planId"
+       FROM study_sessions WHERE user_id=$1 AND ($2::uuid IS NULL OR plan_id=$2) ORDER BY studied_at DESC LIMIT 100`,
+      [userId,planId],
     )
     return res.json({ sessions: result.rows })
   } catch (error) { next(error) }
@@ -1206,14 +1208,19 @@ app.post('/api/study/sessions', async (req, res, next) => {
       notes: z.string().max(5000).optional(),
       durationMinutes: z.number().int().min(1).max(1440),
       subjectId: z.string().uuid().optional(),
+      planId: z.string().uuid().optional(),
       studiedAt: z.string().datetime().optional(),
     }).strict().safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Confira os dados da sessão de estudo.' })
+    if (parsed.data.planId) {
+      const ownedPlan = await db.query('SELECT 1 FROM study_plans WHERE id=$1 AND user_id=$2',[parsed.data.planId,userId])
+      if (!ownedPlan.rowCount) return res.status(404).json({ error: 'Plano de estudos não encontrado.' })
+    }
     const result = await db.query(
-      `INSERT INTO study_sessions(user_id,title,notes,duration_minutes,subject_id,studied_at)
-       VALUES($1,$2,$3,$4,$5,COALESCE($6::timestamptz,NOW()))
-       RETURNING id,title,notes,duration_minutes AS "durationMinutes",studied_at AS "studiedAt",subject_id AS "subjectId"`,
-      [userId,parsed.data.title,parsed.data.notes ?? null,parsed.data.durationMinutes,parsed.data.subjectId ?? null,parsed.data.studiedAt ?? null],
+      `INSERT INTO study_sessions(user_id,title,notes,duration_minutes,subject_id,plan_id,studied_at)
+       VALUES($1,$2,$3,$4,$5,$6,COALESCE($7::timestamptz,NOW()))
+       RETURNING id,title,notes,duration_minutes AS "durationMinutes",studied_at AS "studiedAt",subject_id AS "subjectId",plan_id AS "planId"`,
+      [userId,parsed.data.title,parsed.data.notes ?? null,parsed.data.durationMinutes,parsed.data.subjectId ?? null,parsed.data.planId ?? null,parsed.data.studiedAt ?? null],
     )
     await awardActivityReward(userId,'activity.study_session',result.rows[0].id,2).catch(error=>console.error('Falha ao conceder SinCoins:',error))
     const sessionCount = await db.query('SELECT COUNT(*)::int AS total FROM study_sessions WHERE user_id=$1',[userId])
