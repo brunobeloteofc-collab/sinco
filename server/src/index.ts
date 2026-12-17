@@ -563,6 +563,33 @@ app.post('/api/study/sessions', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/admin/capabilities', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const result = await db.query(
+      `SELECT ar.role_key AS "roleKey",ar.permissions
+       FROM user_admin_roles uar JOIN admin_roles ar ON ar.id=uar.role_id
+       WHERE uar.user_id=$1`,
+      [userId],
+    )
+    const permissions = [...new Set(result.rows.flatMap((row:any)=>row.roleKey==='super_admin'?['*']:(Array.isArray(row.permissions)?row.permissions:[])))]
+    return res.json({ isAdmin: permissions.length>0, permissions })
+  } catch (error) { next(error) }
+})
+
+app.get('/api/admin/sources', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const canManageOpportunities = await hasAdminPermission(userId,'opportunities.manage')
+    const canManageQuestions = await hasAdminPermission(userId,'questions.manage')
+    if (!canManageOpportunities && !canManageQuestions) return res.status(403).json({ error: 'Acesso restrito à equipe autorizada.' })
+    const result = await db.query('SELECT source_key AS "sourceKey",institution,source_url AS "sourceUrl",source_type AS "sourceType" FROM official_sources WHERE active=TRUE ORDER BY institution')
+    return res.json({ sources: result.rows })
+  } catch (error) { next(error) }
+})
+
 app.post('/api/admin/opportunities', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
