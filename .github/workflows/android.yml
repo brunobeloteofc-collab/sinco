@@ -10,6 +10,7 @@ on:
       - 'index.html'
       - 'package.json'
       - 'capacitor.config.ts'
+      - 'native/**'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -46,6 +47,10 @@ jobs:
         run: npx cap add android
       - name: Sync native project
         run: npx cap sync android
+      - name: Apply native session cookie policy
+        run: |
+          mkdir -p android/app/src/main/java/com/sinco/concurseiro
+          cp native/android/MainActivity.java android/app/src/main/java/com/sinco/concurseiro/MainActivity.java
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
