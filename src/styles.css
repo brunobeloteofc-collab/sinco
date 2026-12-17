@@ -150,3 +150,6 @@
 .planner-item strong { font-size:13px; }
 .planner-item small { display:flex; align-items:center; gap:4px; color:var(--muted,#667085); font-size:11px; }
 @media(max-width:600px) { .planner-toolbar select { min-width:0; width:100%; } .planner-fields { grid-template-columns:1fr; } }
+
+.planner-remove { display:grid; place-items:center; flex:0 0 30px; height:30px; border:1px solid var(--line,#e7eaf0); border-radius:8px; background:transparent; color:var(--muted,#667085); cursor:pointer; }
+.planner-remove:hover { color:#b42318; border-color:#fecdca; }
