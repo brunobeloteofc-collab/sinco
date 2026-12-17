@@ -27,6 +27,16 @@ A API usa a porta 4000 por padrão e disponibiliza `GET /api/health`.
 - `POST /api/auth/login`: autentica e cria sessão.
 - `GET /api/auth/me`: consulta a sessão atual.
 - `POST /api/auth/logout`: encerra a sessão atual.
+- GET/PATCH /api/account/profile: consulta e atualiza perfil.
+- GET/PUT /api/account/preferences: sincroniza preferências.
+- GET /api/account/export: exporta dados pessoais em JSON.
+- POST /api/account/deletion-request: registra solicitação de exclusão para análise.
+- GET /api/opportunities e GET /api/opportunities/:id: consulta oportunidades cadastradas e verificadas.
+- Rotas de favoritos em /api/opportunities/:id/favorite.
+- GET/POST /api/study/sessions: histórico e registro de sessões de estudo.
+- GET/POST /api/diary: histórico e registro no diário.
+- GET /api/questions e POST /api/questions/:questionId/attempt: questões revisadas e tentativas.
+- GET /api/dashboard/summary: indicadores pessoais de estudo.
 
 ## Banco de dados
 A migração inicial cria usuários, sessões, consentimentos, preferências e eventos de auditoria. Os registros de consentimento foram separados dos dados de perfil para permitir trilha de alterações.
