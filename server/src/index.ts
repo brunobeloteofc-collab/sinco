@@ -513,7 +513,7 @@ app.post('/api/alex/store/:itemId/unlock', async (req, res, next) => {
     await client.query('COMMIT')
     return res.status(201).json({ unlocked: true, item: item.rows[0].name, balance: Number(wallet.rows[0].balance)-cost })
   } catch (error) {
-    await client.query('ROLLBACK').catch(()=>{})
+    if (client) await client.query('ROLLBACK').catch(()=>{})
     next(error)
   } finally { client?.release() }
 })
