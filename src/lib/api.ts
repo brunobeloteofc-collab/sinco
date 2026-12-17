@@ -23,6 +23,7 @@ export const sincoApi = {
   assistantChat: (messages: Array<{ role: 'user'|'assistant'; content: string }>) => request<{ answer: string; model: string }>('/assistant/chat', { method: 'POST', body: JSON.stringify({ messages }) }),
   adminCapabilities: () => request<{ isAdmin: boolean; permissions: string[] }>('/admin/capabilities'),
   adminSources: () => request<{ sources: Array<{ sourceKey: string; institution: string; sourceUrl: string; sourceType: string }> }>('/admin/sources'),
+  adminOpportunities: () => request<{ opportunities: Array<Record<string, unknown>> }>('/admin/opportunities'),
   createAdminOpportunity: (data: Record<string, unknown>) => request<{ opportunity: Record<string, unknown> }>('/admin/opportunities', { method: 'POST', body: JSON.stringify(data) }),
   updateAdminOpportunity: (id: string, data: Record<string, unknown>) => request<{ opportunity: Record<string, unknown> }>(`/admin/opportunities/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   createAdminQuestion: (data: Record<string, unknown>) => request<{ question: Record<string, unknown> }>('/admin/questions', { method: 'POST', body: JSON.stringify(data) }),
