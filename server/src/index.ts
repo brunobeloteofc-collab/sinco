@@ -790,6 +790,106 @@ app.post('/api/notifications/read-all', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/calendar', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para consultar seu calendário.' })
+    const from = typeof req.query.from === 'string' ? req.query.from : new Date().toISOString()
+    const to = typeof req.query.to === 'string' ? req.query.to : new Date(Date.now()+90*24*60*60*1000).toISOString()
+    const validFrom = z.string().datetime().safeParse(from)
+    const validTo = z.string().datetime().safeParse(to)
+    if (!validFrom.success || !validTo.success || new Date(from)>=new Date(to)) return res.status(400).json({ error: 'Período do calendário inválido.' })
+    const [personal,opportunities] = await Promise.all([
+      db.query(
+        `SELECT id,title,description,event_type AS "eventType",starts_at AS "startsAt",
+          ends_at AS "endsAt",all_day AS "allDay",'personal' AS source
+         FROM user_calendar_events WHERE user_id=$1 AND starts_at >= $2 AND starts_at < $3
+         ORDER BY starts_at`,
+        [userId,from,to],
+      ),
+      db.query(
+        `SELECT opportunity.id,opportunity.institution,opportunity.position_title AS "positionTitle",
+          opportunity.exam_at AS "examAt",opportunity.applications_end_at AS "applicationsEndAt"
+         FROM opportunity_favorites favorite JOIN opportunities opportunity ON opportunity.id=favorite.opportunity_id
+         WHERE favorite.user_id=$1 AND ((opportunity.exam_at >= $2 AND opportunity.exam_at < $3)
+           OR (opportunity.applications_end_at >= $2 AND opportunity.applications_end_at < $3))`,
+        [userId,from,to],
+      ),
+    ])
+    const opportunityEvents = opportunities.rows.flatMap((item:any)=>[
+      ...(item.examAt?[{id:item.id+':exam',title:'Prova: '+item.positionTitle,description:item.institution,eventType:'exam',startsAt:item.examAt,endsAt:null,allDay:false,source:'opportunity',sourceId:item.id}]:[]),
+      ...(item.applicationsEndAt?[{id:item.id+':deadline',title:'Encerramento das inscrições: '+item.positionTitle,description:item.institution,eventType:'deadline',startsAt:item.applicationsEndAt,endsAt:null,allDay:false,source:'opportunity',sourceId:item.id}]:[]),
+    ])
+    return res.json({ events:[...personal.rows,...opportunityEvents].sort((a,b)=>new Date(a.startsAt).getTime()-new Date(b.startsAt).getTime()) })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/calendar/events', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para criar eventos.' })
+    const parsed = z.object({
+      title:z.string().trim().min(2).max(180),
+      description:z.string().max(3000).optional(),
+      eventType:z.enum(['personal','exam','deadline','revision','study']),
+      startsAt:z.string().datetime(),
+      endsAt:z.string().datetime().optional(),
+      allDay:z.boolean().default(false),
+    }).strict().safeParse(req.body)
+    if (!parsed.success || (parsed.data.endsAt && new Date(parsed.data.endsAt)<new Date(parsed.data.startsAt))) return res.status(400).json({ error: 'Confira os dados e horários do evento.' })
+    const result = await db.query(
+      `INSERT INTO user_calendar_events(user_id,title,description,event_type,starts_at,ends_at,all_day)
+       VALUES($1,$2,$3,$4,$5,$6,$7)
+       RETURNING id,title,description,event_type AS "eventType",starts_at AS "startsAt",ends_at AS "endsAt",all_day AS "allDay"`,
+      [userId,parsed.data.title,parsed.data.description??null,parsed.data.eventType,parsed.data.startsAt,parsed.data.endsAt??null,parsed.data.allDay],
+    )
+    return res.status(201).json({ event: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.patch('/api/calendar/events/:eventId', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para atualizar eventos.' })
+    const id = z.string().uuid().safeParse(req.params.eventId)
+    const parsed = z.object({
+      title:z.string().trim().min(2).max(180).optional(),
+      description:z.string().max(3000).nullable().optional(),
+      eventType:z.enum(['personal','exam','deadline','revision','study']).optional(),
+      startsAt:z.string().datetime().optional(),
+      endsAt:z.string().datetime().nullable().optional(),
+      allDay:z.boolean().optional(),
+    }).strict().refine(value=>Object.keys(value).length>0).safeParse(req.body)
+    if (!id.success || !parsed.success) return res.status(400).json({ error: 'Atualização de evento inválida.' })
+    const existing = await db.query('SELECT starts_at AS "startsAt",ends_at AS "endsAt" FROM user_calendar_events WHERE id=$1 AND user_id=$2',[id.data,userId])
+    if (!existing.rowCount) return res.status(404).json({ error: 'Evento não encontrado.' })
+    const startAt = parsed.data.startsAt ?? existing.rows[0].startsAt
+    const endAt = parsed.data.endsAt === undefined ? existing.rows[0].endsAt : parsed.data.endsAt
+    if (endAt && new Date(endAt)<new Date(startAt)) return res.status(400).json({ error: 'O término não pode anteceder o início.' })
+    const result = await db.query(
+      `UPDATE user_calendar_events SET title=COALESCE($1,title),description=COALESCE($2,description),
+       event_type=COALESCE($3,event_type),starts_at=COALESCE($4,starts_at),ends_at=$5,
+       all_day=COALESCE($6,all_day),updated_at=NOW()
+       WHERE id=$7 AND user_id=$8
+       RETURNING id,title,description,event_type AS "eventType",starts_at AS "startsAt",ends_at AS "endsAt",all_day AS "allDay"`,
+      [parsed.data.title??null,parsed.data.description??null,parsed.data.eventType??null,parsed.data.startsAt??null,endAt,parsed.data.allDay??null,id.data,userId],
+    )
+    return res.json({ event: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.delete('/api/calendar/events/:eventId', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para excluir eventos.' })
+    const id = z.string().uuid().safeParse(req.params.eventId)
+    if (!id.success) return res.status(400).json({ error: 'Evento inválido.' })
+    const result = await db.query('DELETE FROM user_calendar_events WHERE id=$1 AND user_id=$2 RETURNING id',[id.data,userId])
+    if (!result.rowCount) return res.status(404).json({ error: 'Evento não encontrado.' })
+    return res.status(204).end()
+  } catch (error) { next(error) }
+})
+
 app.get('/api/performance', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
