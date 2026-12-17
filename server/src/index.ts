@@ -556,6 +556,50 @@ app.post('/api/notifications/read-all', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/performance', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para consultar seu desempenho.' })
+    const [totals,daily,subjects,recent] = await Promise.all([
+      db.query(
+        `SELECT
+          COALESCE(SUM(duration_minutes),0)::int AS "totalMinutes",
+          COUNT(*)::int AS "totalSessions",
+          (SELECT COUNT(*)::int FROM question_attempts WHERE user_id=$1) AS "totalQuestions",
+          (SELECT COUNT(*)::int FROM question_attempts WHERE user_id=$1 AND is_correct=TRUE) AS "correctQuestions",
+          (SELECT COUNT(*)::int FROM diary_entries WHERE user_id=$1) AS "diaryEntries"
+         FROM study_sessions WHERE user_id=$1`,
+        [userId],
+      ),
+      db.query(
+        `SELECT studied_at::date AS day,SUM(duration_minutes)::int AS minutes
+         FROM study_sessions WHERE user_id=$1 AND studied_at>=CURRENT_DATE-INTERVAL '13 days'
+         GROUP BY studied_at::date ORDER BY day`,
+        [userId],
+      ),
+      db.query(
+        `SELECT COALESCE(subject.name,'Estudo geral') AS subject,
+          COALESCE(SUM(session.duration_minutes),0)::int AS minutes,
+          COUNT(DISTINCT attempt.id)::int AS questions,
+          COUNT(DISTINCT attempt.id) FILTER (WHERE attempt.is_correct=TRUE)::int AS correct
+         FROM study_sessions session
+         LEFT JOIN study_subjects subject ON subject.id=session.subject_id
+         LEFT JOIN question_items question ON question.subject_id=session.subject_id
+         LEFT JOIN question_attempts attempt ON attempt.question_id=question.id AND attempt.user_id=session.user_id
+         WHERE session.user_id=$1
+         GROUP BY subject.name ORDER BY minutes DESC LIMIT 12`,
+        [userId],
+      ),
+      db.query(
+        `SELECT title,duration_minutes AS "durationMinutes",studied_at AS "studiedAt"
+         FROM study_sessions WHERE user_id=$1 ORDER BY studied_at DESC LIMIT 10`,
+        [userId],
+      ),
+    ])
+    return res.json({ totals: totals.rows[0], daily: daily.rows, subjects: subjects.rows, recent: recent.rows })
+  } catch (error) { next(error) }
+})
+
 app.get('/api/dashboard/summary', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
