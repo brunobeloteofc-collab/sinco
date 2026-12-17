@@ -426,3 +426,22 @@
 .planner-progress>div:first-child span { color:var(--muted,#667085); }
 .planner-progress-track { height:7px; overflow:hidden; border-radius:99px; background:var(--line,#e7eaf0); }
 .planner-progress-track i { display:block; height:100%; border-radius:inherit; background:var(--brand,#2455a6); transition:width .25s ease; }
+
+/* SinCo Plus subscription presentation */
+.plus-pricing{margin:30px 0 26px;padding:26px;border:1px solid #e6eaf1;border-radius:16px;background:linear-gradient(145deg,#fff,#f8fafd)}
+.plus-pricing-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:20px}
+.plus-pricing-heading h2{font:700 21px Manrope;color:#203653;margin:7px 0}
+.plus-pricing-heading p{font-size:12px;color:#8290a3;margin:0}
+.launch-badge{display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border-radius:30px;background:#fff6df;color:#86651b;font-size:10px;font-weight:700;white-space:nowrap}
+.plus-plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.plus-plan{position:relative;padding:21px;border:1px solid #e4e9f0;border-radius:13px;background:#fff;min-width:0}
+.plus-plan-period{font-size:9px;letter-spacing:1.2px;font-weight:800;color:#8290a3}
+.plus-plan h3{font:700 17px Manrope;color:#233954;margin:9px 0}
+.plus-price{font:800 29px Manrope;letter-spacing:-1px;color:#18375c;margin:12px 0 6px}
+.plus-plan p{font-size:11px;line-height:1.55;color:#78879a;min-height:34px}
+.plus-plan small{display:block;color:#8b7440;font-size:10px;margin:12px 0 16px}
+.plus-plan button{width:100%;border:0;border-radius:8px;padding:10px;background:#edf1f6;color:#758196;font-size:10px;font-weight:700;cursor:not-allowed}
+.plus-plan-featured{border-color:#d8bd72;box-shadow:0 8px 24px #1b34500c}
+.plus-best-value{position:absolute;right:13px;top:13px;color:#8b6a22;font-size:8px;letter-spacing:.7px;font-weight:800}
+.plus-pricing-note{font-size:10px;line-height:1.6;color:#8491a3;margin:16px 0 0}
+@media(max-width:760px){.plus-pricing{padding:18px}.plus-pricing-heading{align-items:flex-start;flex-direction:column}.plus-plan-grid{grid-template-columns:1fr}.plus-plan p{min-height:0}}
