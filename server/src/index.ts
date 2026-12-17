@@ -307,7 +307,7 @@ app.put('/api/account/preferences', async (req, res, next) => {
         `INSERT INTO notification_preferences(user_id,categories,frequency)
          VALUES($1,$2::jsonb,$3)
          ON CONFLICT(user_id) DO UPDATE SET categories=EXCLUDED.categories,frequency=EXCLUDED.frequency,updated_at=NOW()`,
-        [userId,JSON.stringify(alerts.data),alerts.data.frequency],
+        [userId,JSON.stringify({opportunities:alerts.data.opportunities,studyReminders:alerts.data.studyReminders,community:alerts.data.community}),alerts.data.frequency],
       )
     }
     return res.json({ preferences: result.rows[0].preferences })
