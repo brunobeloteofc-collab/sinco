@@ -293,6 +293,83 @@ app.get('/api/dashboard/summary', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/study/plans', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const result = await db.query(
+      `SELECT id,title,target_exam AS "targetExam",target_date AS "targetDate",
+        weekly_minutes AS "weeklyMinutes",active,created_at AS "createdAt"
+       FROM study_plans WHERE user_id=$1 ORDER BY active DESC,updated_at DESC`,
+      [userId],
+    )
+    return res.json({ plans: result.rows })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/study/plans', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const parsed = z.object({
+      title: z.string().trim().min(2).max(160),
+      targetExam: z.string().max(180).optional(),
+      targetDate: z.string().date().optional(),
+      weeklyMinutes: z.number().int().min(0).max(10080).default(0),
+    }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Confira os dados do plano.' })
+    const result = await db.query(
+      `INSERT INTO study_plans(user_id,title,target_exam,target_date,weekly_minutes)
+       VALUES($1,$2,$3,$4,$5)
+       RETURNING id,title,target_exam AS "targetExam",target_date AS "targetDate",weekly_minutes AS "weeklyMinutes",active,created_at AS "createdAt"`,
+      [userId,parsed.data.title,parsed.data.targetExam ?? null,parsed.data.targetDate ?? null,parsed.data.weeklyMinutes],
+    )
+    return res.status(201).json({ plan: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.get('/api/study/plans/:planId/items', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const planId = z.string().uuid().safeParse(req.params.planId)
+    if (!planId.success) return res.status(400).json({ error: 'Plano inválido.' })
+    const owned = await db.query('SELECT id FROM study_plans WHERE id=$1 AND user_id=$2', [planId.data,userId])
+    if (!owned.rowCount) return res.status(404).json({ error: 'Plano não encontrado.' })
+    const result = await db.query(
+      `SELECT id,title,subject_id AS "subjectId",weekday,"duration_minutes" AS "durationMinutes",position
+       FROM study_plan_items WHERE plan_id=$1 ORDER BY weekday,position`,
+      [planId.data],
+    )
+    return res.json({ items: result.rows })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/study/plans/:planId/items', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const planId = z.string().uuid().safeParse(req.params.planId)
+    const parsed = z.object({
+      title: z.string().trim().min(2).max(180),
+      subjectId: z.string().uuid().optional(),
+      weekday: z.number().int().min(0).max(6).optional(),
+      durationMinutes: z.number().int().min(1).max(1440),
+      position: z.number().int().min(0).max(1000).default(0),
+    }).strict().safeParse(req.body)
+    if (!planId.success || !parsed.success) return res.status(400).json({ error: 'Confira os dados da atividade.' })
+    const owned = await db.query('SELECT id FROM study_plans WHERE id=$1 AND user_id=$2', [planId.data,userId])
+    if (!owned.rowCount) return res.status(404).json({ error: 'Plano não encontrado.' })
+    const result = await db.query(
+      `INSERT INTO study_plan_items(plan_id,title,subject_id,weekday,duration_minutes,position)
+       VALUES($1,$2,$3,$4,$5,$6)
+       RETURNING id,title,subject_id AS "subjectId",weekday,duration_minutes AS "durationMinutes",position`,
+      [planId.data,parsed.data.title,parsed.data.subjectId ?? null,parsed.data.weekday ?? null,parsed.data.durationMinutes,parsed.data.position],
+    )
+    return res.status(201).json({ item: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
 app.get('/api/study/sessions', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
