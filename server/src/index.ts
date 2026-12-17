@@ -562,6 +562,115 @@ app.post('/api/study/sessions', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.post('/api/admin/opportunities', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    if (!(await hasAdminPermission(userId,'opportunities.manage'))) return res.status(403).json({ error: 'Acesso restrito à equipe autorizada.' })
+    const parsed = z.object({
+      sourceKey: z.string().trim().min(2).max(120),
+      positionTitle: z.string().trim().min(2).max(180),
+      educationLevel: z.string().max(80).optional(),
+      state: z.string().length(2).toUpperCase().optional(),
+      municipality: z.string().max(120).optional(),
+      organizer: z.string().max(180).optional(),
+      status: z.enum(['planned','authorized','committee','board_defined','notice_published','applications_open','applications_closed','in_progress','completed','cancelled']),
+      noticeUrl: z.string().url().optional(),
+      publishedAt: z.string().datetime().optional(),
+      applicationsStartAt: z.string().datetime().optional(),
+      applicationsEndAt: z.string().datetime().optional(),
+      examAt: z.string().datetime().optional(),
+      verificationNote: z.string().max(2000).optional(),
+    }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Confira os dados e a situação da oportunidade.' })
+    if (parsed.data.noticeUrl && new URL(parsed.data.noticeUrl).protocol !== 'https:') return res.status(400).json({ error: 'O link do edital deve usar HTTPS.' })
+    const source = await db.query('SELECT institution,source_url FROM official_sources WHERE source_key=$1 AND active=TRUE',[parsed.data.sourceKey])
+    if (!source.rowCount) return res.status(400).json({ error: 'Cadastre e ative a fonte oficial antes de publicar a oportunidade.' })
+    const result = await db.query(
+      `INSERT INTO opportunities(source_key,institution,position_title,education_level,state_code,municipality,organizer,status,source_url,notice_url,published_at,applications_start_at,applications_end_at,exam_at,verification_note,verified_by,verified_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NOW())
+       RETURNING id,institution,position_title AS "positionTitle",status,source_url AS "sourceUrl",notice_url AS "noticeUrl",verified_at AS "verifiedAt"`,
+      [parsed.data.sourceKey,source.rows[0].institution,parsed.data.positionTitle,parsed.data.educationLevel??null,parsed.data.state??null,parsed.data.municipality??null,parsed.data.organizer??null,parsed.data.status,source.rows[0].source_url,parsed.data.noticeUrl??null,parsed.data.publishedAt??null,parsed.data.applicationsStartAt??null,parsed.data.applicationsEndAt??null,parsed.data.examAt??null,parsed.data.verificationNote??null,userId],
+    )
+    await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'opportunity.created',$2::jsonb)",[userId,JSON.stringify({opportunityId:result.rows[0].id,sourceKey:parsed.data.sourceKey})])
+    return res.status(201).json({ opportunity: result.rows[0] })
+  } catch (error) {
+    if ((error as {code?:string}).code === '23505') return res.status(409).json({ error: 'Esta oportunidade já foi cadastrada.' })
+    next(error)
+  }
+})
+
+app.patch('/api/admin/opportunities/:id', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    if (!(await hasAdminPermission(userId,'opportunities.manage'))) return res.status(403).json({ error: 'Acesso restrito à equipe autorizada.' })
+    const id = z.string().uuid().safeParse(req.params.id)
+    const parsed = z.object({
+      status: z.enum(['planned','authorized','committee','board_defined','notice_published','applications_open','applications_closed','in_progress','completed','cancelled']).optional(),
+      noticeUrl: z.string().url().nullable().optional(),
+      verificationNote: z.string().max(2000).optional(),
+    }).strict().refine(value=>Object.keys(value).length>0).safeParse(req.body)
+    if (!id.success || !parsed.success) return res.status(400).json({ error: 'Atualização inválida.' })
+    if (parsed.data.noticeUrl && new URL(parsed.data.noticeUrl).protocol !== 'https:') return res.status(400).json({ error: 'O link do edital deve usar HTTPS.' })
+    const previous = await db.query('SELECT status,position_title AS "positionTitle" FROM opportunities WHERE id=$1',[id.data])
+    if (!previous.rowCount) return res.status(404).json({ error: 'Oportunidade não encontrada.' })
+    const result = await db.query(
+      `UPDATE opportunities SET status=COALESCE($1,status),notice_url=COALESCE($2,notice_url),
+       verification_note=COALESCE($3,verification_note),verified_by=$4,verified_at=NOW(),updated_at=NOW()
+       WHERE id=$5 RETURNING id,institution,position_title AS "positionTitle",status,notice_url AS "noticeUrl",verified_at AS "verifiedAt"`,
+      [parsed.data.status??null,parsed.data.noticeUrl??null,parsed.data.verificationNote??null,userId,id.data],
+    )
+    if (parsed.data.status && parsed.data.status !== previous.rows[0].status) {
+      await db.query(
+        `INSERT INTO user_notifications(user_id,category,title,body,target_url)
+         SELECT favorite.user_id,'opportunities','Atualização em concurso acompanhado',$2,$3
+         FROM opportunity_favorites favorite WHERE favorite.opportunity_id=$1`,
+        [id.data,`A situação de ${previous.rows[0].positionTitle} mudou para ${parsed.data.status}.`,result.rows[0].noticeUrl],
+      )
+    }
+    await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'opportunity.updated',$2::jsonb)",[userId,JSON.stringify({opportunityId:id.data,changes:parsed.data})])
+    return res.json({ opportunity: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/admin/questions', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    if (!(await hasAdminPermission(userId,'questions.manage'))) return res.status(403).json({ error: 'Acesso restrito à equipe autorizada.' })
+    const parsed = z.object({
+      subjectId: z.string().uuid().optional(),
+      origin: z.enum(['official','generated']),
+      sourceKey: z.string().max(120).optional(),
+      examBoard: z.string().max(120).optional(),
+      examYear: z.number().int().min(1900).max(2100).optional(),
+      statement: z.string().trim().min(10).max(12000),
+      alternatives: z.array(z.object({key:z.string().trim().min(1).max(8),text:z.string().trim().min(1).max(3000)}).strict()).min(2).max(8),
+      answerKey: z.string().min(1).max(8),
+      explanation: z.string().max(8000).optional(),
+    }).strict().safeParse(req.body)
+    if (!parsed.success || !parsed.data.alternatives.some(item=>item.key.toLowerCase()===parsed.data.answerKey.toLowerCase())) return res.status(400).json({ error: 'Confira enunciado, alternativas e gabarito.' })
+    let sourceUrl: string | null = null
+    let institution: string | null = null
+    if (parsed.data.origin === 'official') {
+      if (!parsed.data.sourceKey) return res.status(400).json({ error: 'Questões oficiais exigem uma fonte cadastrada.' })
+      const source = await db.query('SELECT institution,source_url FROM official_sources WHERE source_key=$1 AND active=TRUE',[parsed.data.sourceKey])
+      if (!source.rowCount) return res.status(400).json({ error: 'Fonte oficial não encontrada ou inativa.' })
+      sourceUrl = source.rows[0].source_url
+      institution = source.rows[0].institution
+    }
+    const result = await db.query(
+      `INSERT INTO question_items(subject_id,origin,institution,exam_board,exam_year,statement,alternatives,answer_key,explanation,source_url,reviewed)
+       VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,TRUE)
+       RETURNING id,origin,statement,created_at AS "createdAt"`,
+      [parsed.data.subjectId??null,parsed.data.origin,institution,parsed.data.examBoard??null,parsed.data.examYear??null,parsed.data.statement,JSON.stringify(parsed.data.alternatives),parsed.data.answerKey,parsed.data.explanation??null,sourceUrl],
+    )
+    await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'question.published',$2::jsonb)",[userId,JSON.stringify({questionId:result.rows[0].id,origin:parsed.data.origin})])
+    return res.status(201).json({ question: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
 app.get('/api/questions', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
