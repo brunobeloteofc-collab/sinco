@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: sinco-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android-debug:
     name: Build Android debug APK
@@ -42,6 +46,8 @@ jobs:
         run: npx cap add android
       - name: Sync native project
         run: npx cap sync android
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug
