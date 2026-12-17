@@ -407,3 +407,13 @@
 .planner-plan-summary { display:flex; flex-wrap:wrap; align-items:center; gap:7px 13px; margin:10px 0 14px; padding:11px 13px; border:1px solid var(--line,#e7eaf0); border-radius:11px; background:var(--surface-muted,#f8fafc); }
 .planner-plan-summary strong { flex-basis:100%; font-size:12px; }
 .planner-plan-summary span { color:var(--muted,#667085); font-size:10px; }
+
+.session-history { margin-top:20px; padding-top:15px; border-top:1px solid var(--line,#e7eaf0); }
+.session-history-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:9px; }
+.session-history-head strong { font-size:13px; }
+.session-history-head span { color:var(--muted,#667085); font-size:11px; }
+.session-history-item { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line,#edf0f4); }
+.session-history-item>div { min-width:0; display:grid; gap:4px; }
+.session-history-item strong { font-size:12px; overflow-wrap:anywhere; }
+.session-history-item small { color:var(--muted,#667085); font-size:10px; }
+.session-history-item>span { display:flex; align-items:center; gap:5px; white-space:nowrap; color:var(--muted,#667085); font-size:11px; }
