@@ -62,6 +62,8 @@ app.post('/api/assistant/chat', assistantLimiter, async (req, res, next) => {
     return res.status(503).json({ error: 'O assistente ainda não está configurado. Tente novamente mais tarde.' })
   }
   const inputCharacters = parsed.data.messages.reduce((total,message)=>total+message.content.length,0)
+  const usage = await db.query("SELECT COUNT(*)::int AS total FROM ai_usage WHERE user_id=$1 AND status='success' AND created_at >= NOW()-INTERVAL '24 hours'",[userId])
+  if (usage.rows[0]?.total >= 30) return res.status(429).json({ error: 'Você atingiu o limite diário inicial do assistente. Tente novamente amanhã.' })
   try {
     const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`, {
       method: 'POST',
