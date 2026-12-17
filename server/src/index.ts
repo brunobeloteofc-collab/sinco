@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import { randomUUID } from 'node:crypto'
+import { resolve } from 'node:path'
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
@@ -17,16 +18,21 @@ const origin = process.env.WEB_ORIGIN || 'http://localhost:5173'
 const cookieName = process.env.COOKIE_NAME || 'sinco_session'
 const days = Math.min(Math.max(Number(process.env.SESSION_DAYS || 7), 1), 30)
 const production = process.env.NODE_ENV === 'production'
+const allowedOrigins = new Set([origin, process.env.RENDER_EXTERNAL_URL].filter((value): value is string => Boolean(value)))
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) throw new Error('SESSION_SECRET deve conter ao menos 32 caracteres.')
 
 app.disable('x-powered-by')
+app.set('trust proxy', 1)
 app.use(helmet())
-app.use(cors({ origin, credentials: true }))
+app.use(cors({ origin: (requestOrigin, callback) => {
+  if (!requestOrigin || allowedOrigins.has(requestOrigin)) return callback(null, true)
+  return callback(new Error('Origem não autorizada.'))
+}, credentials: true }))
 app.use(express.json({ limit: '32kb' }))
 app.use(cookieParser())
 app.use((req, res, next) => {
   res.setHeader('Cache-Control', 'no-store')
-  if (['POST','PUT','PATCH','DELETE'].includes(req.method) && req.headers.origin && req.headers.origin !== origin) {
+  if (['POST','PUT','PATCH','DELETE'].includes(req.method) && req.headers.origin && !allowedOrigins.has(req.headers.origin)) {
     return res.status(403).json({ error: 'Origem da solicitação não autorizada.' })
   }
   next()
@@ -40,7 +46,14 @@ function setCookie(res: express.Response, token: string, expires: Date) {
   res.cookie(cookieName, token, { httpOnly: true, secure: production, sameSite: 'lax', expires, path: '/' })
 }
 
-app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'sinco-api' }))
+app.get('/api/health', async (_req, res) => {
+  try {
+    await db.query('SELECT 1')
+    return res.json({ status: 'ok', service: 'sinco-api', database: 'ok' })
+  } catch {
+    return res.status(503).json({ status: 'unavailable', service: 'sinco-api', database: 'unavailable' })
+  }
+})
 
 const assistantLimiter = rateLimit({ windowMs: 60 * 1000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false })
 const assistantInput = z.object({
@@ -1520,6 +1533,15 @@ app.post('/api/auth/logout', async (req, res, next) => {
     res.clearCookie(cookieName, { httpOnly: true, secure: production, sameSite: 'lax', path: '/' })
     return res.status(204).end()
   } catch (error) { next(error) }
+})
+
+const frontendDirectory = resolve(process.cwd(), 'dist')
+app.use(express.static(frontendDirectory, { index: false, maxAge: production ? '1h' : 0 }))
+app.use((req, res, next) => {
+  if (req.method !== 'GET' || req.path === '/api' || req.path.startsWith('/api/')) return next()
+  res.sendFile(resolve(frontendDirectory, 'index.html'), error => {
+    if (error) next(error)
+  })
 })
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
