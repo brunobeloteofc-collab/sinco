@@ -20,6 +20,8 @@ services:
           property: connectionString
       - key: SESSION_SECRET
         generateValue: true
+      - key: ALLOW_PUBLIC_REGISTRATION
+        value: "false"
       - key: COOKIE_NAME
         value: sinco_session
       - key: SESSION_DAYS
