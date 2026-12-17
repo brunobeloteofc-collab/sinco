@@ -16,6 +16,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return response.json() as Promise<T>
 }
 export const sincoApi = {
+  publicConfig: () => request<{ registrationEnabled: boolean }>('/config'),
   register: (data: { email: string; password: string; displayName: string; acceptedTerms: true }) =>
     request<{ user: SinCoUser }>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   login: (data: { email: string; password: string }) =>
