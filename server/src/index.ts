@@ -414,7 +414,8 @@ app.get('/api/opportunities', async (req, res, next) => {
         published_at AS "publishedAt",applications_start_at AS "applicationsStartAt",
         applications_end_at AS "applicationsEndAt",exam_at AS "examAt",verified_at AS "verifiedAt"
        FROM opportunities
-       WHERE ($1::varchar IS NULL OR status=$1)
+       WHERE verified_at IS NOT NULL
+         AND ($1::varchar IS NULL OR status=$1)
          AND ($2::char(2) IS NULL OR state_code=$2)
          AND ($3::text IS NULL OR institution ILIKE '%'||$3||'%' OR position_title ILIKE '%'||$3||'%')
        ORDER BY COALESCE(applications_end_at,exam_at,published_at) ASC NULLS LAST
@@ -435,7 +436,7 @@ app.get('/api/opportunities/:id([0-9a-fA-F-]{36})', async (req, res, next) => {
         published_at AS "publishedAt",applications_start_at AS "applicationsStartAt",
         applications_end_at AS "applicationsEndAt",exam_at AS "examAt",verified_at AS "verifiedAt",
         verification_note AS "verificationNote"
-       FROM opportunities WHERE id=$1`,
+       FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL`,
       [parsed.data],
     )
     if (!result.rows[0]) return res.status(404).json({ error: 'Oportunidade não encontrada.' })
@@ -451,7 +452,7 @@ app.get('/api/opportunities/favorites', async (req, res, next) => {
       `SELECT o.id,o.institution,o.position_title AS "positionTitle",o.status,o.source_url AS "sourceUrl",
         o.applications_end_at AS "applicationsEndAt",f.created_at AS "savedAt"
        FROM opportunity_favorites f JOIN opportunities o ON o.id=f.opportunity_id
-       WHERE f.user_id=$1 ORDER BY f.created_at DESC`,
+       WHERE f.user_id=$1 AND o.verified_at IS NOT NULL ORDER BY f.created_at DESC`,
       [userId],
     )
     return res.json({ favorites: result.rows })
@@ -464,7 +465,7 @@ app.post('/api/opportunities/:id/favorite', async (req, res, next) => {
     if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
     const parsed = z.string().uuid().safeParse(req.params.id)
     if (!parsed.success) return res.status(400).json({ error: 'Identificador inválido.' })
-    const exists = await db.query('SELECT 1 FROM opportunities WHERE id=$1', [parsed.data])
+    const exists = await db.query('SELECT 1 FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL', [parsed.data])
     if (!exists.rowCount) return res.status(404).json({ error: 'Oportunidade não encontrada.' })
     await db.query('INSERT INTO opportunity_favorites(user_id,opportunity_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [userId,parsed.data])
     return res.status(204).end()
