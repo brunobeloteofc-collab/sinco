@@ -1,0 +1,36 @@
+# Aplicativo móvel SinCo
+
+## Estratégia
+O aplicativo Android usa Capacitor para empacotar a interface React/Vite já compartilhada com a versão web. O backend PostgreSQL e a API Express permanecem centralizados; conta, planos de estudo e demais dados não são duplicados entre plataformas.
+
+- Identificador Android: `com.sinco.concurseiro`
+- Nome exibido: `SinCo`
+- Origem da API no build Android: `https://sinco-9wjf.onrender.com/api`
+- Navegação e componentes: mesma base React da versão web, com comportamento responsivo e áreas seguras de tela.
+- Sessão nativa: a API aceita as origens `https://localhost` (Android) e `capacitor://localhost` (iOS); cookies de produção usam `SameSite=None; Secure` para permitir sessão autenticada no WebView.
+
+## Gerar o projeto Android localmente
+Requisitos: Node.js 22+, Android Studio, Android SDK e JDK 21.
+
+1. Instale as dependências: `npm install`.
+2. Gere os arquivos web apontando para a API publicada: `VITE_API_URL=https://sinco-9wjf.onrender.com/api npm run build`.
+3. Gere o projeto nativo: `npx cap add android` (somente na primeira vez).
+4. Sincronize os recursos: `npx cap sync android`.
+5. Abra no Android Studio: `npx cap open android`.
+6. Para gerar APK debug pelo terminal: `cd android && ./gradlew assembleDebug`.
+
+## APK automatizado
+O workflow `.github/workflows/android.yml` compila um APK debug em pushes relevantes para `main` ou manualmente pela aba Actions do GitHub. O APK fica disponível como artefato `sinco-android-debug` por 14 dias.
+
+**O APK debug é apenas para testes internos.** Ainda não é uma versão assinada para distribuição na Play Store. A publicação exige identidade visual nativa final, chave de assinatura protegida, política de privacidade pública, testes em aparelhos reais, revisão de acessibilidade e estabilidade, além da configuração de conta e trilha de publicação Google Play.
+
+## Próximas etapas técnicas
+- Validar build Android e instalar em dispositivo físico.
+- Revisar navegação de retorno, teclado, rotação, áreas seguras e comportamento em rede instável.
+- Validar login, encerramento e persistência da sessão no WebView Android.
+- Preparar ícones adaptativos e telas nativas de abertura.
+- Configurar assinatura de release e pipeline AAB quando a versão beta estiver aprovada.
+- Avaliar iOS após estabilizar Android; a arquitetura Capacitor já permite compartilhar a interface.
+
+## Limites atuais
+O app está em fase inicial de empacotamento. O workflow gera um APK de depuração, não uma versão pronta para usuários finais. A API continua hospedada no Render e depende da disponibilidade do serviço e do banco Neon. O registro público permanece desativado no ambiente de produção.
