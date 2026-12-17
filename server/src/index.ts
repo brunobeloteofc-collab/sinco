@@ -403,6 +403,24 @@ app.post('/api/study/plans/:planId/items', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.delete('/api/study/plans/:planId/items/:itemId', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const planId = z.string().uuid().safeParse(req.params.planId)
+    const itemId = z.string().uuid().safeParse(req.params.itemId)
+    if (!planId.success || !itemId.success) return res.status(400).json({ error: 'Atividade inválida.' })
+    const result = await db.query(
+      `DELETE FROM study_plan_items item USING study_plans plan
+       WHERE item.id=$1 AND item.plan_id=$2 AND plan.id=item.plan_id AND plan.user_id=$3
+       RETURNING item.id`,
+      [itemId.data,planId.data,userId],
+    )
+    if (!result.rowCount) return res.status(404).json({ error: 'Atividade não encontrada.' })
+    return res.status(204).end()
+  } catch (error) { next(error) }
+})
+
 app.get('/api/study/sessions', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
