@@ -308,3 +308,22 @@
 .admin-managed-controls { display:flex; flex-direction:column; gap:6px; flex:0 0 170px; }
 .admin-managed-controls select { min-width:0; padding:8px; border:1px solid var(--line,#dce2ea); border-radius:8px; background:var(--surface,#fff); color:inherit; font-size:10px; }
 @media(max-width:560px) { .admin-managed-opportunity { align-items:flex-start; flex-direction:column; } .admin-managed-controls { width:100%; flex-basis:auto; } }
+
+.community-view-tabs { display:flex; gap:8px; padding:12px 0; border-bottom:1px solid var(--line,#e7eaf0); }
+.community-view-tabs button { padding:9px 12px; border:1px solid var(--line,#e7eaf0); border-radius:9px; background:transparent; color:var(--muted,#667085); font-size:11px; cursor:pointer; }
+.community-view-tabs button.selected { border-color:var(--primary,#376fbe); background:rgba(55,111,190,.08); color:var(--primary,#376fbe); }
+.community-back { display:flex; align-items:center; gap:5px; border:0; background:transparent; color:var(--primary,#376fbe); cursor:pointer; font-size:11px; }
+.community-active-group { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:10px 0; padding:11px 13px; border-radius:10px; background:rgba(55,111,190,.07); }
+.community-active-group strong { font-size:13px; }
+.community-active-group span { color:var(--muted,#667085); font-size:10px; }
+.community-groups { display:grid; gap:10px; margin-top:14px; }
+.community-group-card { display:flex; align-items:center; gap:12px; padding:14px; border:1px solid var(--line,#e7eaf0); border-radius:12px; }
+.community-group-icon { display:grid; place-items:center; flex:0 0 36px; height:36px; border-radius:10px; background:rgba(55,111,190,.09); color:var(--primary,#376fbe); }
+.community-group-copy { flex:1; min-width:0; }
+.community-group-copy strong { font-size:13px; }
+.community-group-copy p { margin:4px 0; color:var(--muted,#667085); font-size:11px; }
+.community-group-copy small { color:var(--muted,#667085); font-size:10px; }
+.community-group-actions { display:flex; align-items:center; gap:7px; }
+.community-leave { border:0; background:transparent; color:#b42318; cursor:pointer; font-size:10px; }
+.community-private-note { color:var(--muted,#667085); font-size:10px; }
+@media(max-width:560px) { .community-group-card { align-items:flex-start; flex-wrap:wrap; } .community-group-actions { width:100%; justify-content:flex-end; } }
