@@ -24,5 +24,10 @@ export const sincoApi = {
   updateProfile: (data: { displayName?: string; education?: string; interests?: string; region?: string }) => request<{ profile: SinCoProfile }>('/account/profile', { method: 'PATCH', body: JSON.stringify(data) }),
   getPreferences: () => request<{ preferences: Record<string, unknown> }>('/account/preferences'),
   savePreferences: (preferences: Record<string, unknown>) => request<{ preferences: Record<string, unknown> }>('/account/preferences', { method: 'PUT', body: JSON.stringify(preferences) }),
+  dashboardSummary: () => request<{ summary: { minutesThisWeek: number; questionsThisWeek: number; correctThisWeek: number; diaryEntries: number } }>('/dashboard/summary'),
+  studySessions: () => request<{ sessions: Array<{ id: string; title: string; notes: string | null; durationMinutes: number; studiedAt: string }> }>('/study/sessions'),
+  createStudySession: (data: { title: string; notes?: string; durationMinutes: number; studiedAt?: string }) => request<{ session: { id: string; title: string; durationMinutes: number; studiedAt: string } }>('/study/sessions', { method: 'POST', body: JSON.stringify(data) }),
+  diaryEntries: () => request<{ entries: Array<{ id: string; title: string; body: string | null; mood: string | null; createdAt: string }> }>('/diary'),
+  createDiaryEntry: (data: { title: string; body?: string; mood?: 'motivated'|'focused'|'tired'|'anxious'|'neutral' }) => request<{ entry: { id: string; title: string; body: string | null; createdAt: string } }>('/diary', { method: 'POST', body: JSON.stringify(data) }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
 }
