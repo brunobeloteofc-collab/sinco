@@ -40,6 +40,13 @@ function setCookie(res: express.Response, token: string, expires: Date) {
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'sinco-api' }))
 
+app.get('/api/subjects', async (_req, res, next) => {
+  try {
+    const result = await db.query('SELECT id,name,category FROM study_subjects ORDER BY category,name')
+    return res.json({ subjects: result.rows })
+  } catch (error) { next(error) }
+})
+
 app.post('/api/auth/register', authLimiter, async (req, res, next) => {
   try {
     const parsed = credentials.extend({ displayName: z.string().trim().min(2).max(80), acceptedTerms: z.literal(true) }).safeParse(req.body)
