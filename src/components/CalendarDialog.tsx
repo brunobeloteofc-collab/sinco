@@ -29,7 +29,7 @@ export default function CalendarDialog({onClose}:{onClose:()=>void}) {
   }
   lines.push('END:VCALENDAR')
   const blob=new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'})
-  const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download='sinco-agenda-'+month.getFullYear()+'-'+String(month.getMonth()+1).padStart(2,'0')+'.ics';anchor.click();URL.revokeObjectURL(url)
+  const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download='sinco-agenda-'+month.getFullYear()+'-'+String(month.getMonth()+1).padStart(2,'0')+'.ics';anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000)
  }
  async function remove(item:Event){if(!window.confirm('Excluir este evento do calendário?'))return;try{await sincoApi.deleteCalendarEvent(item.id);setEvents(current=>current.filter(event=>event.id!==item.id))}catch(e){setError(e instanceof Error?e.message:'Não foi possível excluir o evento.')}}
  const grouped=events.reduce<Record<string,Event[]>>((acc,item)=>{const key=new Date(item.startsAt).toLocaleDateString('sv-SE');(acc[key]??=[]).push(item);return acc},{})
