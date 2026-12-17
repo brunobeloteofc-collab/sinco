@@ -98,6 +98,51 @@ app.post('/api/assistant/chat', assistantLimiter, async (req, res, next) => {
 })
 
 
+const editalAnalysisLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 3, standardHeaders: 'draft-7', legacyHeaders: false })
+
+app.post('/api/assistant/analyze-edital', editalAnalysisLimiter, async (req, res, next) => {
+  const userId = await resolveUserId(req.cookies[cookieName]).catch(() => null)
+  if (!userId) return res.status(401).json({ error: 'Entre na sua conta para analisar um edital.' })
+  const parsed = z.object({
+    filename:z.string().trim().min(1).max(180),
+    pageCount:z.number().int().min(1).max(250),
+    text:z.string().trim().min(100).max(20000),
+  }).strict().safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: 'O texto extraído precisa ter entre 100 e 20.000 caracteres e no máximo 250 páginas.' })
+  const accountId=process.env.CLOUDFLARE_ACCOUNT_ID
+  const apiToken=process.env.CLOUDFLARE_API_TOKEN
+  const model=process.env.CLOUDFLARE_TEXT_MODEL
+  if (!accountId||!apiToken||!model) return res.status(503).json({ error: 'A análise inteligente ainda não está configurada.' })
+  const inputCharacters=parsed.data.text.length
+  try {
+    const usage=await db.query("SELECT COUNT(*)::int AS total FROM ai_usage WHERE user_id=$1 AND status='success' AND created_at>=NOW()-INTERVAL '24 hours'",[userId])
+    if (usage.rows[0]?.total>=30) return res.status(429).json({ error: 'Você atingiu o limite diário inicial de recursos de IA. Tente novamente amanhã.' })
+    const response=await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,{
+      method:'POST',
+      headers:{Authorization:`Bearer ${apiToken}`,'Content-Type':'application/json'},
+      body:JSON.stringify({
+        messages:[
+          {role:'system',content:'Você é o Leitor Inteligente de Editais do SinCo. Analise exclusivamente o texto do documento fornecido. Não invente informações nem complete lacunas com conhecimento externo. Preserve referências de página no formato [p. N] que aparecem no texto. Retorne em português do Brasil, com seções: Identificação do concurso e órgão; cargos e vagas (se informados); escolaridade e requisitos; remuneração e benefícios; inscrições, taxa e isenção; datas importantes; etapas e critérios; conteúdo programático; documentos exigidos; alertas, ambiguidades e informações ausentes. Para cada informação concreta, indique a página entre colchetes. Se não constar, escreva "Não localizado no trecho analisado". Diferencie o que está expresso no edital do que exige conferência em retificações. Não dê aconselhamento jurídico.'},
+          {role:'user',content:`Arquivo: ${parsed.data.filename}\nPáginas extraídas: ${parsed.data.pageCount}\n\nTEXTO DO EDITAL COM MARCADORES DE PÁGINA:\n${parsed.data.text}`}
+        ],
+        max_tokens:2200,
+      }),
+      signal:AbortSignal.timeout(60000),
+    })
+    const payload=await response.json() as {success?:boolean;result?:{response?:string;output?:string}}
+    const answer=payload.result?.response||payload.result?.output
+    if(!response.ok||payload.success===false||typeof answer!=='string'||!answer.trim()){
+      await db.query("INSERT INTO ai_usage(user_id,model,input_characters,status) VALUES($1,$2,$3,'error')",[userId,model,inputCharacters]).catch(()=>{})
+      return res.status(502).json({error:'Não foi possível analisar o edital agora. Tente novamente.'})
+    }
+    await db.query("INSERT INTO ai_usage(user_id,model,input_characters,output_characters,status) VALUES($1,$2,$3,$4,'success')",[userId,model,inputCharacters,answer.length])
+    return res.json({analysis:answer,model,pageCount:parsed.data.pageCount,filename:parsed.data.filename})
+  } catch(error) {
+    await db.query("INSERT INTO ai_usage(user_id,model,input_characters,status) VALUES($1,$2,$3,'error')",[userId,model,inputCharacters]).catch(()=>{})
+    next(error)
+  }
+})
+
 app.get('/api/subjects', async (_req, res, next) => {
   try {
     const result = await db.query('SELECT id,name,category FROM study_subjects ORDER BY category,name')
