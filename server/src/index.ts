@@ -512,15 +512,22 @@ app.get('/api/community/posts', async (req, res, next) => {
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) return res.status(401).json({ error: 'Entre para acessar a comunidade.' })
     const subjectId = typeof req.query.subjectId === 'string' ? req.query.subjectId : null
+    const groupId = typeof req.query.groupId === 'string' ? req.query.groupId : null
     if (subjectId && !z.string().uuid().safeParse(subjectId).success) return res.status(400).json({ error: 'Disciplina inválida.' })
+    if (groupId && !z.string().uuid().safeParse(groupId).success) return res.status(400).json({ error: 'Grupo inválido.' })
+    if (groupId) {
+      const membership = await db.query('SELECT 1 FROM study_group_members WHERE group_id=$1 AND user_id=$2',[groupId,userId])
+      if (!membership.rowCount) return res.status(403).json({ error: 'Você precisa participar do grupo para ver suas publicações.' })
+    }
     const result = await db.query(
       `SELECT post.id,post.title,post.body,post.subject_id AS "subjectId",subject.name AS "subjectName",
-        post.created_at AS "createdAt",post.author_id=$1 AS "isMine",author.display_name AS "authorName"
+        post.group_id AS "groupId",post.created_at AS "createdAt",post.author_id=$1 AS "isMine",author.display_name AS "authorName"
        FROM community_posts post JOIN users author ON author.id=post.author_id
        LEFT JOIN study_subjects subject ON subject.id=post.subject_id
-       WHERE post.status='published' AND ($2::uuid IS NULL OR post.subject_id=$2)
+       WHERE post.status='published' AND (($2::uuid IS NULL AND post.group_id IS NULL) OR post.group_id=$2)
+         AND ($3::uuid IS NULL OR post.subject_id=$3)
        ORDER BY post.created_at DESC LIMIT 50`,
-      [userId,subjectId],
+      [userId,groupId,subjectId],
     )
     return res.json({ posts: result.rows })
   } catch (error) { next(error) }
@@ -534,13 +541,18 @@ app.post('/api/community/posts', communityPostLimiter, async (req, res, next) =>
       title: z.string().trim().min(4).max(180),
       body: z.string().trim().min(10).max(12000),
       subjectId: z.string().uuid().optional(),
+      groupId: z.string().uuid().optional(),
     }).strict().safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Confira o título e o conteúdo da publicação.' })
+    if (parsed.data.groupId) {
+      const membership = await db.query('SELECT 1 FROM study_group_members WHERE group_id=$1 AND user_id=$2',[parsed.data.groupId,userId])
+      if (!membership.rowCount) return res.status(403).json({ error: 'Você precisa participar do grupo para publicar nele.' })
+    }
     const result = await db.query(
-      `INSERT INTO community_posts(author_id,subject_id,title,body)
-       VALUES($1,$2,$3,$4)
-       RETURNING id,title,body,subject_id AS "subjectId",created_at AS "createdAt"`,
-      [userId,parsed.data.subjectId??null,parsed.data.title,parsed.data.body],
+      `INSERT INTO community_posts(author_id,group_id,subject_id,title,body)
+       VALUES($1,$2,$3,$4,$5)
+       RETURNING id,title,body,group_id AS "groupId",subject_id AS "subjectId",created_at AS "createdAt"`,
+      [userId,parsed.data.groupId??null,parsed.data.subjectId??null,parsed.data.title,parsed.data.body],
     )
     await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'community.post.created',$2::jsonb)",[userId,JSON.stringify({postId:result.rows[0].id})])
     return res.status(201).json({ post: result.rows[0] })
