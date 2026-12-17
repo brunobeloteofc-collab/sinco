@@ -71,6 +71,7 @@ export const sincoApi = {
   dashboardSummary: () => request<{ summary: { minutesThisWeek: number; questionsThisWeek: number; correctThisWeek: number; diaryEntries: number; studyDaysThisWeek: number; achievementsEarned: number } }>('/dashboard/summary'),
   studyPlans: () => request<{ plans: Array<Record<string, unknown>> }>('/study/plans'),
   createStudyPlan: (data: { title: string; targetExam?: string; targetDate?: string; weeklyMinutes?: number }) => request<{ plan: Record<string, unknown> }>('/study/plans', { method: 'POST', body: JSON.stringify(data) }),
+  deleteStudyPlan: (planId: string) => request<void>(`/study/plans/${planId}`,{method:'DELETE'}),
   studyPlanItems: (planId: string) => request<{ items: Array<Record<string, unknown>> }>(`/study/plans/${planId}/items`),
   addStudyPlanItem: (planId: string, data: { title: string; subjectId?: string; weekday?: number; durationMinutes: number; position?: number }) => request<{ item: Record<string, unknown> }>(`/study/plans/${planId}/items`, { method: 'POST', body: JSON.stringify(data) }),
   removeStudyPlanItem: (planId: string, itemId: string) => request<void>(`/study/plans/${planId}/items/${itemId}`, { method: 'DELETE' }),
