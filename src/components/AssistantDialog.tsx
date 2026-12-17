@@ -16,7 +16,7 @@ export default function AssistantDialog({onClose,authenticated}:{onClose:()=>voi
   if(!authenticated){setError('Entre na sua conta para conversar com o assistente.');return}
   const next=[...messages,{role:'user' as const,content}]
   setMessages(next);setInput('');setBusy(true);setError('')
-  try {const response=await sincoApi.assistantChat(next.slice(-12));setMessages(current=>[...current,{role:'assistant',content:response.answer}])}
+  try {const response=await sincoApi.assistantChat(next.slice(-8));setMessages(current=>[...current,{role:'assistant',content:response.answer}])}
   catch(cause){setError(cause instanceof Error?cause.message:'Não foi possível obter uma resposta.');}
   finally{setBusy(false)}
  }
@@ -27,7 +27,7 @@ export default function AssistantDialog({onClose,authenticated}:{onClose:()=>voi
    <div className="assistant-messages">{messages.map((message,i)=><article className={'assistant-message '+message.role} key={i}><span className="assistant-message-icon">{message.role==='assistant'?<Bot size={16}/>:<UserRound size={16}/>}</span><div className="assistant-message-body"><strong>{message.role==='assistant'?'Alex · SinCo':'Você'}</strong><p>{message.content}</p></div></article>)}{busy&&<article className="assistant-message assistant"><span className="assistant-message-icon"><Bot size={16}/></span><div className="assistant-message-body"><strong>Alex está pensando...</strong><p className="assistant-typing">Preparando uma resposta cuidadosa</p></div></article>}<div ref={bottom}/></div>
    {!authenticated&&<div className="assistant-login-note">Entre na sua conta para ativar a conversa com IA.</div>}
    {error&&<p role="alert" className="auth-error">{error}</p>}
-   <form className="assistant-compose" onSubmit={submit}><textarea rows={2} maxLength={6000} value={input} onChange={e=>setInput(e.target.value)} placeholder="Escreva sua dúvida..." disabled={busy||!authenticated}/><button className="primary-action" type="submit" disabled={busy||!input.trim()||!authenticated} aria-label="Enviar mensagem"><Send size={17}/></button></form>
+   <form className="assistant-compose" onSubmit={submit}><textarea rows={2} maxLength={3000} value={input} onChange={e=>setInput(e.target.value)} placeholder="Escreva sua dúvida..." disabled={busy||!authenticated}/><button className="primary-action" type="submit" disabled={busy||!input.trim()||!authenticated} aria-label="Enviar mensagem"><Send size={17}/></button></form>
    <div className="assistant-footer"><span>Limite inicial de 30 respostas por dia. Conversas não são salvas no histórico da conta.</span><button onClick={()=>{setMessages([{role:'assistant',content:'Vamos começar uma nova conversa. Qual é sua dúvida?'}]);setError('')}}><RotateCcw size={13}/> Nova conversa</button></div>
   </section>
  </div>
