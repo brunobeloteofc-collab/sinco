@@ -159,6 +159,42 @@ app.put('/api/account/preferences', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/account/export', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const [account, preferences, consents, sessions, diary, attempts, favorites, achievements, wallet] = await Promise.all([
+      db.query('SELECT id,email,display_name AS "displayName",profile_data AS "profileData",created_at AS "createdAt" FROM users WHERE id=$1', [userId]),
+      db.query('SELECT preferences FROM user_preferences WHERE user_id=$1', [userId]),
+      db.query('SELECT consent_type AS type,granted,policy_version AS "policyVersion",recorded_at AS "recordedAt" FROM user_consents WHERE user_id=$1 ORDER BY recorded_at', [userId]),
+      db.query('SELECT title,notes,duration_minutes AS "durationMinutes",studied_at AS "studiedAt" FROM study_sessions WHERE user_id=$1 ORDER BY studied_at', [userId]),
+      db.query('SELECT title,body,mood,created_at AS "createdAt" FROM diary_entries WHERE user_id=$1 ORDER BY created_at', [userId]),
+      db.query('SELECT question_id AS "questionId",selected_answer AS "selectedAnswer",is_correct AS "isCorrect",elapsed_seconds AS "elapsedSeconds",attempted_at AS "attemptedAt" FROM question_attempts WHERE user_id=$1 ORDER BY attempted_at', [userId]),
+      db.query('SELECT opportunity_id AS "opportunityId",created_at AS "savedAt" FROM opportunity_favorites WHERE user_id=$1', [userId]),
+      db.query('SELECT a.achievement_key AS "achievementKey",a.title,ua.earned_at AS "earnedAt" FROM user_achievements ua JOIN achievements a ON a.id=ua.achievement_id WHERE ua.user_id=$1', [userId]),
+      db.query('SELECT balance FROM sincoin_wallets WHERE user_id=$1', [userId]),
+    ])
+    await db.query("INSERT INTO audit_events(user_id,event_type) VALUES($1,'privacy.data_export')", [userId])
+    res.setHeader('Content-Disposition', 'attachment; filename="sinco-dados-pessoais.json"')
+    return res.json({ exportedAt: new Date().toISOString(), account: account.rows[0], preferences: preferences.rows[0]?.preferences ?? {}, consents: consents.rows, studySessions: sessions.rows, diaryEntries: diary.rows, questionAttempts: attempts.rows, opportunityFavorites: favorites.rows, achievements: achievements.rows, sincoins: wallet.rows[0]?.balance ?? 0 })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/account/deletion-request', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const parsed = z.object({ confirm: z.literal(true) }).safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Confirme a solicitação de exclusão.' })
+    const result = await db.query(
+      "INSERT INTO account_deletion_requests(user_id) VALUES($1) RETURNING id,status,requested_at AS \"requestedAt\"",
+      [userId],
+    )
+    await db.query("INSERT INTO audit_events(user_id,event_type) VALUES($1,'privacy.deletion_requested')", [userId])
+    return res.status(202).json({ request: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
 app.get('/api/opportunities', async (req, res, next) => {
   try {
     const status = typeof req.query.status === 'string' ? req.query.status : null
