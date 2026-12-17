@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { X, Search, ExternalLink, Bookmark, RefreshCw } from 'lucide-react'
-import { sincoApi } from '../lib/api'
+import { sincoApi, type Opportunity } from '../lib/api'
 
 type Props = { onClose: () => void; authenticated: boolean }
-type Opportunity={id:string;status:string;positionTitle:string;institution:string;state:string|null;municipality:string|null;educationLevel:string|null;applicationsEndAt:string|null;verifiedAt:string|null;noticeUrl:string|null;sourceUrl:string|null}
 function safeHttpUrl(value:unknown):string|null{if(typeof value!=='string')return null;try{const url=new URL(value);return url.protocol==='https:'||url.protocol==='http:'?url.href:null}catch{return null}}
 const statusNames: Record<string,string> = {
   planned:'Previsto', authorized:'Autorizado', committee:'Comissão formada',
@@ -22,7 +21,7 @@ export default function OpportunityDialog({ onClose, authenticated }: Props) {
   useEffect(()=>{if(!authenticated)return;let active=true;sincoApi.favoriteOpportunities().then(result=>{if(active)setSaved(result.favorites.map(item=>String(item.id))) }).catch(()=>{if(active)setError('Não foi possível carregar seus concursos salvos.')});return()=>{active=false}},[authenticated])
   async function load() {
     setBusy(true); setError('')
-    try { const result = await sincoApi.opportunities(filters); setItems(result.opportunities as Opportunity[]) }
+    try { const result = await sincoApi.opportunities(filters); setItems(result.opportunities) }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível consultar as oportunidades.') }
     finally { setBusy(false) }
   }
