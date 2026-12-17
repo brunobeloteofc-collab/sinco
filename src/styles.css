@@ -723,3 +723,98 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* SinCo modal system — consistent surfaces, focus and responsive behavior */
+.modal-backdrop {
+  padding: clamp(10px, 2.5vw, 24px);
+  background: rgba(8, 20, 39, .66);
+  backdrop-filter: blur(9px) saturate(115%);
+  -webkit-backdrop-filter: blur(9px) saturate(115%);
+}
+.modal-backdrop [class$="-modal"], .modal-backdrop .preferences-modal {
+  border: 1px solid rgba(255,255,255,.72);
+  border-radius: 19px;
+  background: linear-gradient(155deg, rgba(255,255,255,.98), rgba(249,250,248,.97));
+  box-shadow: 0 28px 90px rgba(8,22,43,.30), inset 0 1px 0 rgba(255,255,255,.9);
+  color: #263b57;
+  scrollbar-color: #b8c7d9 transparent;
+}
+.modal-backdrop [class$="-modal"] h2,
+.modal-backdrop [class$="-modal"] h3,
+.modal-backdrop .preferences-modal h2,
+.modal-backdrop .preferences-modal h3 {
+  color: #1b3151;
+}
+.modal-backdrop [class$="-modal"] input:not([type="checkbox"]):not([type="radio"]),
+.modal-backdrop [class$="-modal"] select,
+.modal-backdrop [class$="-modal"] textarea,
+.modal-backdrop .preferences-modal input:not([type="checkbox"]):not([type="radio"]),
+.modal-backdrop .preferences-modal select,
+.modal-backdrop .preferences-modal textarea {
+  border-radius: 10px;
+  border-color: rgba(45,72,108,.18);
+  background-color: rgba(255,255,255,.92);
+  color: #203653;
+}
+.modal-backdrop [class$="-modal"] input:focus,
+.modal-backdrop [class$="-modal"] select:focus,
+.modal-backdrop [class$="-modal"] textarea:focus {
+  outline: 3px solid rgba(67,111,164,.18);
+  border-color: #7898bd;
+}
+.modal-backdrop [class$="-modal"] .secondary-action,
+.modal-backdrop .preferences-modal .secondary-action {
+  border-radius: 10px;
+}
+:root[data-theme="dark"] .modal-backdrop {
+  background: rgba(2,8,18,.76);
+}
+:root[data-theme="dark"] .modal-backdrop [class$="-modal"],
+:root[data-theme="dark"] .modal-backdrop .preferences-modal {
+  background: linear-gradient(155deg, rgba(25,41,64,.99), rgba(18,32,52,.99));
+  border-color: rgba(205,220,240,.12);
+  color: #dce6f3;
+  box-shadow: 0 28px 90px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.035);
+}
+:root[data-theme="dark"] .modal-backdrop [class$="-modal"] h2,
+:root[data-theme="dark"] .modal-backdrop [class$="-modal"] h3,
+:root[data-theme="dark"] .modal-backdrop .preferences-modal h2,
+:root[data-theme="dark"] .modal-backdrop .preferences-modal h3 {
+  color: #edf3fb;
+}
+:root[data-theme="dark"] .modal-backdrop [class$="-modal"] p,
+:root[data-theme="dark"] .modal-backdrop [class$="-modal"] label,
+:root[data-theme="dark"] .modal-backdrop [class$="-modal"] small,
+:root[data-theme="dark"] .modal-backdrop .preferences-modal p,
+:root[data-theme="dark"] .modal-backdrop .preferences-modal label {
+  color: #aebed2;
+}
+:root[data-theme="dark"] .modal-backdrop [class$="-modal"] input:not([type="checkbox"]):not([type="radio"]),
+:root[data-theme="dark"] .modal-backdrop [class$="-modal"] select,
+:root[data-theme="dark"] .modal-backdrop [class$="-modal"] textarea,
+:root[data-theme="dark"] .modal-backdrop .preferences-modal input:not([type="checkbox"]):not([type="radio"]),
+:root[data-theme="dark"] .modal-backdrop .preferences-modal select,
+:root[data-theme="dark"] .modal-backdrop .preferences-modal textarea {
+  background-color: #20334e;
+  border-color: #3a506e;
+  color: #edf3fb;
+  color-scheme: dark;
+}
+:root[data-theme="dark"] .modal-backdrop [class$="-modal"] input::placeholder,
+:root[data-theme="dark"] .modal-backdrop [class$="-modal"] textarea::placeholder {
+  color: #8498b2;
+}
+:root[data-theme="dark"] .modal-backdrop [class$="-modal"] .secondary-action {
+  background: #263d5b;
+  border-color: #405979;
+  color: #e1eaf5;
+}
+@media (max-width: 600px) {
+  .modal-backdrop { place-items: end center; padding: 8px; }
+  .modal-backdrop [class$="-modal"], .modal-backdrop .preferences-modal {
+    width: 100%;
+    max-height: min(92dvh, 900px);
+    border-radius: 17px 17px 12px 12px;
+  }
+}
