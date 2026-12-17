@@ -19,7 +19,7 @@ Requisitos: Node.js 20+ e PostgreSQL.
 5. Aplique as migrações automaticamente: `npm run db:migrate`.
 6. Para ativar a IA, configure `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_TEXT_MODEL` no ambiente do servidor. O token deve permanecer somente no backend.
 7. Inicie a API: `npm run dev:server`.
-7. Em outro terminal, inicie a interface: `npm run dev`.
+8. Em outro terminal, inicie a interface: `npm run dev`.
 
 A API usa a porta 4000 por padrão e disponibiliza `GET /api/health`.
 
