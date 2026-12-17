@@ -1,0 +1,13 @@
+import { useEffect, useState } from 'react'
+import { X, Bookmark, ExternalLink, Trash2, RefreshCw } from 'lucide-react'
+import { sincoApi } from '../lib/api'
+type Favorite={id:string;institution:string;positionTitle:string;status:string;sourceUrl:string|null;applicationsEndAt:string|null;savedAt:string}
+export default function FavoritesDialog({onClose}:{onClose:()=>void}) {
+ const [items,setItems]=useState<Favorite[]>([])
+ const [busy,setBusy]=useState(true)
+ const [error,setError]=useState('')
+ async function load(){setBusy(true);setError('');try{const result=await sincoApi.favoriteOpportunities();setItems(result.favorites as Favorite[])}catch(e){setError(e instanceof Error?e.message:'Não foi possível carregar seus acompanhamentos.')}finally{setBusy(false)}}
+ useEffect(()=>{load()},[])
+ async function remove(id:string){try{await sincoApi.removeOpportunityFavorite(id);setItems(current=>current.filter(item=>item.id!==id))}catch(e){setError(e instanceof Error?e.message:'Não foi possível remover o favorito.')}}
+ return <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><section className="preferences-modal opportunity-modal" role="dialog" aria-modal="true" aria-labelledby="favorites-title"><div className="modal-head"><div><span className="eyebrow">SEUS ACOMPANHAMENTOS</span><h2 id="favorites-title">Concursos salvos</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><X size={19}/></button></div><div className="favorites-toolbar"><span>{items.length} oportunidade(s) salva(s)</span><button className="icon-btn" onClick={load} aria-label="Atualizar"><RefreshCw size={16}/></button></div>{busy?<p className="modal-description">Carregando seus favoritos...</p>:items.length?items.map(item=><article className="opportunity-result" key={item.id}><div><span className="eyebrow">{item.status}</span><h3>{item.positionTitle}</h3><p>{item.institution}</p><small>{item.applicationsEndAt?'Inscrições até '+new Date(item.applicationsEndAt).toLocaleDateString('pt-BR'):'Prazo não informado'}</small>{item.sourceUrl&&<div className="opportunity-links"><a href={item.sourceUrl} target="_blank" rel="noreferrer">Fonte oficial <ExternalLink size={13}/></a></div>}</div><button className="planner-remove" onClick={()=>remove(item.id)} aria-label="Remover dos salvos"><Trash2 size={15}/></button></article>):<div className="empty-opportunities"><Bookmark size={24}/><strong>Você ainda não salvou oportunidades.</strong><p>Explore a Central de Oportunidades e use “Salvar” para acompanhar concursos de seu interesse.</p></div>}{error&&<p role="alert" className="auth-error">{error}</p>}</section></div>
+}
