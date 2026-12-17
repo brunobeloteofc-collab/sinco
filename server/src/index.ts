@@ -203,6 +203,41 @@ app.post('/api/study/sessions', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/questions', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const subjectId = typeof req.query.subjectId === 'string' ? req.query.subjectId : null
+    if (subjectId && !z.string().uuid().safeParse(subjectId).success) return res.status(400).json({ error: 'Disciplina inválida.' })
+    const limit = Math.min(Math.max(Number(req.query.limit || 20), 1), 50)
+    const result = await db.query(
+      `SELECT id,subject_id AS "subjectId",origin,institution,exam_board AS "examBoard",exam_year AS "examYear",statement,alternatives
+       FROM question_items WHERE (origin='official' OR reviewed=TRUE) AND ($1::uuid IS NULL OR subject_id=$1)
+       ORDER BY created_at DESC LIMIT $2`,
+      [subjectId,limit],
+    )
+    return res.json({ questions: result.rows })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/questions/:questionId/attempt', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const params = z.string().uuid().safeParse(req.params.questionId)
+    const body = z.object({ selectedAnswer: z.string().min(1).max(8), elapsedSeconds: z.number().int().min(0).max(7200) }).strict().safeParse(req.body)
+    if (!params.success || !body.success) return res.status(400).json({ error: 'Resposta inválida.' })
+    const question = await db.query('SELECT answer_key,explanation FROM question_items WHERE id=$1 AND (origin=\'official\' OR reviewed=TRUE)', [params.data])
+    if (!question.rows[0]) return res.status(404).json({ error: 'Questão não encontrada.' })
+    const isCorrect = String(question.rows[0].answer_key || '').toLowerCase() === body.data.selectedAnswer.toLowerCase()
+    await db.query(
+      'INSERT INTO question_attempts(user_id,question_id,selected_answer,is_correct,elapsed_seconds) VALUES($1,$2,$3,$4,$5)',
+      [userId,params.data,body.data.selectedAnswer,isCorrect,body.data.elapsedSeconds],
+    )
+    return res.status(201).json({ isCorrect, explanation: question.rows[0].explanation })
+  } catch (error) { next(error) }
+})
+
 app.get('/api/diary', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
