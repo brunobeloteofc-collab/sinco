@@ -1,0 +1,40 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { X, CalendarDays, Plus, Clock3, BookOpen, RefreshCw } from 'lucide-react'
+import { sincoApi } from '../lib/api'
+
+type Plan={id:string;title:string;targetExam:string|null;targetDate:string|null;weeklyMinutes:number;active:boolean}
+type Item={id:string;title:string;subjectId:string|null;weekday:number|null;durationMinutes:number;position:number}
+const weekdays=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado']
+export default function StudyPlannerDialog({onClose}:{onClose:()=>void}) {
+ const [plans,setPlans]=useState<Plan[]>([])
+ const [selected,setSelected]=useState('')
+ const [items,setItems]=useState<Item[]>([])
+ const [subjects,setSubjects]=useState<Array<{id:string;name:string;category:string|null}>>([])
+ const [form,setForm]=useState({title:'',subjectId:'',weekday:'1',durationMinutes:'50'})
+ const [busy,setBusy]=useState(false)
+ const [error,setError]=useState('')
+ async function loadPlans() {
+  setBusy(true);setError('')
+  try {const [p,s]=await Promise.all([sincoApi.studyPlans(),sincoApi.subjects()]);setPlans(p.plans as Plan[]);setSubjects(s.subjects);if(!selected&&p.plans[0])setSelected(p.plans[0].id)}
+  catch(e){setError(e instanceof Error?e.message:'Não foi possível carregar seus planos.')}
+  finally{setBusy(false)}
+ }
+ useEffect(()=>{loadPlans()},[])
+ useEffect(()=>{if(!selected){setItems([]);return}sincoApi.studyPlanItems(selected).then(({items})=>setItems(items as Item[])).catch(e=>setError(e.message))},[selected])
+ async function createItem(e:FormEvent) {
+  e.preventDefault();if(!selected)return;setBusy(true);setError('')
+  try {await sincoApi.addStudyPlanItem(selected,{title:form.title,subjectId:form.subjectId||undefined,weekday:Number(form.weekday),durationMinutes:Number(form.durationMinutes),position:items.length});setForm(p=>({...p,title:''}));const result=await sincoApi.studyPlanItems(selected);setItems(result.items as Item[])}
+  catch(e){setError(e instanceof Error?e.message:'Não foi possível adicionar a atividade.')}
+  finally{setBusy(false)}
+ }
+ const grouped=weekdays.map((day,weekday)=>({day,entries:items.filter(item=>item.weekday===weekday)})).filter(group=>group.entries.length)
+ return <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
+  <section className="preferences-modal planner-modal" role="dialog" aria-modal="true" aria-labelledby="planner-title">
+   <div className="modal-head"><div><span className="eyebrow">SUA ROTINA, SEU RITMO</span><h2 id="planner-title">Planejamento de estudos</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><X size={19}/></button></div>
+   <div className="planner-toolbar"><label>Plano ativo<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Selecione um plano</option>{plans.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label><button className="icon-btn" onClick={loadPlans} aria-label="Atualizar planos"><RefreshCw size={16}/></button></div>
+   {!plans.length&&!busy&&<div className="empty-opportunities"><CalendarDays size={24}/><strong>Você ainda não criou um plano.</strong><p>Crie seu primeiro plano para organizar disciplinas e horários.</p><button className="primary-action" onClick={()=>setError('Use o atalho “Meu plano de estudos” novamente para abrir a criação de plano.')}>Entendi</button></div>}
+   {selected&&<><form className="planner-add" onSubmit={createItem}><strong><Plus size={16}/> Adicionar atividade</strong><input required minLength={2} maxLength={180} value={form.title} onChange={e=>setForm(p=>({...p,title:e.target.value}))} placeholder="Ex.: Revisar teoria do crime"/><div className="planner-fields"><select value={form.subjectId} onChange={e=>setForm(p=>({...p,subjectId:e.target.value}))}><option value="">Disciplina (opcional)</option>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><select value={form.weekday} onChange={e=>setForm(p=>({...p,weekday:e.target.value}))}>{weekdays.map((d,i)=><option key={d} value={i}>{d}</option>)}</select><input aria-label="Duração em minutos" type="number" min="1" max="1440" value={form.durationMinutes} onChange={e=>setForm(p=>({...p,durationMinutes:e.target.value}))}/></div><button className="primary-action" disabled={busy}>{busy?'Salvando...':'Adicionar à semana'}</button></form><div className="planner-schedule">{grouped.length?grouped.map(group=><section key={group.day}><h3>{group.day}</h3>{group.entries.map(item=><article className="planner-item" key={item.id}><BookOpen size={16}/><span><strong>{item.title}</strong><small>{subjects.find(s=>s.id===item.subjectId)?.name||'Estudo geral'}</small></span><small><Clock3 size={13}/> {item.durationMinutes} min</small></article>)}</section>):<div className="empty-opportunities"><strong>Semana sem atividades.</strong><p>Adicione seus primeiros blocos de estudo acima.</p></div>}</div></>}
+   {error&&<p role="alert" className="auth-error">{error}</p>}
+  </section>
+ </div>
+}
