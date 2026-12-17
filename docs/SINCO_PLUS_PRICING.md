@@ -22,7 +22,8 @@ Encerrados os primeiros 40 dias de lançamento, cada modalidade terá acréscimo
 
 ## Regras de comunicação e implementação
 
-- O marco inicial dos 40 dias deve ser a data efetiva do lançamento comercial oficial, registrada pela administração.
+- O marco inicial dos 40 dias deve ser a data efetiva do lançamento comercial oficial, registrada pela administração na variável `SINCO_PLUS_LAUNCH_DATE` (formato `AAAA-MM-DD`).
+- A interface consulta a data pela configuração pública da API e alterna automaticamente entre preços promocionais e regulares. Enquanto a data não estiver configurada, os preços de lançamento são exibidos como planejados, não como oferta ativa.
 - A oferta de lançamento termina ao final do 40º dia; a partir do dia seguinte, aplicam-se os preços regulares.
 - Os preços representam o valor total cobrado por cada período de assinatura, não valores mensais.
 - A interface deve exibir claramente o preço, a duração da assinatura e a condição de lançamento, sem sugerir cobrança mensal.
