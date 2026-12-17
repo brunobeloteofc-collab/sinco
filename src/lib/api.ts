@@ -24,6 +24,8 @@ export const sincoApi = {
   updateProfile: (data: { displayName?: string; education?: string; interests?: string; region?: string }) => request<{ profile: SinCoProfile }>('/account/profile', { method: 'PATCH', body: JSON.stringify(data) }),
   getPreferences: () => request<{ preferences: Record<string, unknown> }>('/account/preferences'),
   savePreferences: (preferences: Record<string, unknown>) => request<{ preferences: Record<string, unknown> }>('/account/preferences', { method: 'PUT', body: JSON.stringify(preferences) }),
+  opportunities: (filters: { status?: string; state?: string; q?: string } = {}) => { const params = new URLSearchParams(); Object.entries(filters).forEach(([key,value]) => { if (value) params.set(key,value) }); return request<{ opportunities: Array<Record<string, unknown>> }>(`/opportunities?${params.toString()}`) },
+  opportunity: (id: string) => request<{ opportunity: Record<string, unknown> }>(`/opportunities/${id}`),
   dashboardSummary: () => request<{ summary: { minutesThisWeek: number; questionsThisWeek: number; correctThisWeek: number; diaryEntries: number } }>('/dashboard/summary'),
   studySessions: () => request<{ sessions: Array<{ id: string; title: string; notes: string | null; durationMinutes: number; studiedAt: string }> }>('/study/sessions'),
   createStudySession: (data: { title: string; notes?: string; durationMinutes: number; studiedAt?: string }) => request<{ session: { id: string; title: string; durationMinutes: number; studiedAt: string } }>('/study/sessions', { method: 'POST', body: JSON.stringify(data) }),
