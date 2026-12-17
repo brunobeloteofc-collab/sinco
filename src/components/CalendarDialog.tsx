@@ -18,16 +18,17 @@ export default function CalendarDialog({onClose}:{onClose:()=>void}) {
  function exportCalendar(){
   const escape=(value:string)=>value.replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n')
   const stamp=(value:string)=>new Date(value).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z')
+  const localDay=(value:string)=>{const date=new Date(value);return String(date.getFullYear())+String(date.getMonth()+1).padStart(2,'0')+String(date.getDate()).padStart(2,'0')}
   const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//SinCo//Agenda//PT-BR','CALSCALE:GREGORIAN','METHOD:PUBLISH']
   for(const item of events){
    lines.push('BEGIN:VEVENT',`UID:${item.id}@sinco.app`,'DTSTAMP:'+stamp(new Date().toISOString()),'SUMMARY:'+escape(item.title))
    if(item.description)lines.push('DESCRIPTION:'+escape(item.description))
-   if(item.allDay){const day=new Date(item.startsAt).toISOString().slice(0,10).replace(/-/g,'');lines.push('DTSTART;VALUE=DATE:'+day);if(item.endsAt){const endDay=new Date(item.endsAt);endDay.setUTCDate(endDay.getUTCDate()+1);lines.push('DTEND;VALUE=DATE:'+endDay.toISOString().slice(0,10).replace(/-/g,''))}else{const next=new Date(item.startsAt);next.setUTCDate(next.getUTCDate()+1);lines.push('DTEND;VALUE=DATE:'+next.toISOString().slice(0,10).replace(/-/g,''))}}
+   if(item.allDay){const day=localDay(item.startsAt);const endDay=new Date(item.endsAt||item.startsAt);endDay.setDate(endDay.getDate()+1);lines.push('DTSTART;VALUE=DATE:'+day,'DTEND;VALUE=DATE:'+localDay(endDay.toISOString()))}
    else{lines.push('DTSTART:'+stamp(item.startsAt));if(item.endsAt)lines.push('DTEND:'+stamp(item.endsAt))}
    lines.push('END:VEVENT')
   }
   lines.push('END:VCALENDAR')
-  const blob=new Blob([lines.join('\\r\\n')],{type:'text/calendar;charset=utf-8'})
+  const blob=new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'})
   const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download='sinco-agenda-'+month.getFullYear()+'-'+String(month.getMonth()+1).padStart(2,'0')+'.ics';anchor.click();URL.revokeObjectURL(url)
  }
  async function remove(item:Event){if(!window.confirm('Excluir este evento do calendário?'))return;try{await sincoApi.deleteCalendarEvent(item.id);setEvents(current=>current.filter(event=>event.id!==item.id))}catch(e){setError(e instanceof Error?e.message:'Não foi possível excluir o evento.')}}
