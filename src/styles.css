@@ -81,3 +81,5 @@
 .account-auth-actions { display: flex; gap: 10px; margin: 0 0 14px; }
 .auth-error { color: #b42318; background: #fff1f0; border: 1px solid #fecdca; padding: 10px 12px; border-radius: 10px; font-size: 13px; }
 .account-form input:disabled, .primary-action:disabled { opacity: .65; cursor: wait; }
+
+.danger-action { color: #b42318; border-color: #fecdca; }
