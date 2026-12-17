@@ -818,3 +818,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     border-radius: 17px 17px 12px 12px;
   }
 }
+
+/* Native mobile safe areas: keep controls clear of display cutouts and system bars. */
+html, body, #root { min-height: 100%; }
+body { padding-bottom: env(safe-area-inset-bottom); }
+@supports (padding: max(0px)) {
+  .app-shell { padding-top: env(safe-area-inset-top); }
+}
+@media (max-width: 760px) {
+  button, a, input, select, textarea { touch-action: manipulation; }
+  input, select, textarea { font-size: max(16px, 1em); }
+}
