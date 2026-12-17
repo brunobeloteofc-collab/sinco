@@ -69,6 +69,10 @@ O repositório contém uma versão web funcional em evolução, API Express, mig
 Nunca coloque segredos reais no Git. Em produção, use HTTPS, configure as variáveis no provedor de hospedagem, restrinja a origem web e configure backups e monitoramento do banco.
 
 
+## SinCo Plus
+
+A política comercial inicial e os preços de lançamento do SinCo Plus estão documentados em `docs/SINCO_PLUS_PRICING.md`.
+
 ## Documentos jurídicos
 As minutas em `docs/TERMS_DRAFT.md` e `docs/PRIVACY_DRAFT.md` são rascunhos técnicos para revisão. Não representam documentos jurídicos finais nem devem ser publicados sem completar os dados do controlador, fornecedores, canais de atendimento e regras operacionais.
 
