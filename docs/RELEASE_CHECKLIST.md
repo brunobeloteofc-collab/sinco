@@ -23,6 +23,7 @@ Este documento separa a conclusão técnica do beta fechado da autorização par
 - [ ] Verificação de e-mail e recuperação segura de senha.
 - [ ] Revisão independente de segurança e teste de abuso/rate limit.
 - [ ] Segredos de produção configurados no provedor, nunca no repositório.
+- [x] Cadastro público bloqueado por padrão no ambiente de pré-lançamento; reabertura exige configuração explícita.
 
 ## 3. Dados e LGPD
 - [x] Rotas iniciais de exportação de dados e solicitação de exclusão.
