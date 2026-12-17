@@ -1102,6 +1102,18 @@ app.post('/api/study/plans', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.delete('/api/study/plans/:planId', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const planId = z.string().uuid().safeParse(req.params.planId)
+    if (!planId.success) return res.status(400).json({ error: 'Plano inválido.' })
+    const result = await db.query('DELETE FROM study_plans WHERE id=$1 AND user_id=$2 RETURNING id',[planId.data,userId])
+    if (!result.rowCount) return res.status(404).json({ error: 'Plano não encontrado.' })
+    return res.status(204).end()
+  } catch (error) { next(error) }
+})
+
 app.get('/api/study/plans/:planId/items', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
