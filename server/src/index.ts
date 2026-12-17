@@ -446,8 +446,10 @@ app.get('/api/community/groups', async (req, res, next) => {
 })
 
 app.post('/api/community/groups', communityPostLimiter, async (req, res, next) => {
-  const client = await db.connect()
+  let client: PoolClient | null = null
   try {
+    client = await db.connect()
+    const connection = client
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) return res.status(401).json({ error: 'Faça login para criar um grupo.' })
     const parsed = z.object({
@@ -456,18 +458,18 @@ app.post('/api/community/groups', communityPostLimiter, async (req, res, next) =
       visibility: z.enum(['private','public']).default('private'),
     }).strict().safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Confira os dados do grupo.' })
-    await client.query('BEGIN')
-    const group = await client.query(
+    await connection.query('BEGIN')
+    const group = await connection.query(
       'INSERT INTO study_groups(owner_id,name,description,visibility) VALUES($1,$2,$3,$4) RETURNING id,name,description,visibility,created_at AS "createdAt"',
       [userId,parsed.data.name,parsed.data.description??null,parsed.data.visibility],
     )
-    await client.query("INSERT INTO study_group_members(group_id,user_id,member_role) VALUES($1,$2,'owner')",[group.rows[0].id,userId])
-    await client.query('COMMIT')
+    await connection.query("INSERT INTO study_group_members(group_id,user_id,member_role) VALUES($1,$2,'owner')",[group.rows[0].id,userId])
+    await connection.query('COMMIT')
     return res.status(201).json({ group: group.rows[0] })
   } catch (error) {
-    await client.query('ROLLBACK').catch(()=>{})
+    if (client) await client.query('ROLLBACK').catch(()=>{})
     next(error)
-  } finally { client.release() }
+  } finally { client?.release() }
 })
 
 app.post('/api/community/groups/:groupId/join', async (req, res, next) => {
