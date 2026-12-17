@@ -1,5 +1,7 @@
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/$/, '')
 export type SinCoUser = { id: string; email: string; displayName: string; createdAt: string }
+
+export type SinCoProfile = SinCoUser & { profileData: { education?: string; interests?: string; region?: string } }
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     ...init, credentials: 'include',
@@ -18,5 +20,9 @@ export const sincoApi = {
   login: (data: { email: string; password: string }) =>
     request<{ user: SinCoUser }>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
   me: () => request<{ user: SinCoUser }>('/auth/me'),
+  getProfile: () => request<{ profile: SinCoProfile }>('/account/profile'),
+  updateProfile: (data: { displayName?: string; education?: string; interests?: string; region?: string }) => request<{ profile: SinCoProfile }>('/account/profile', { method: 'PATCH', body: JSON.stringify(data) }),
+  getPreferences: () => request<{ preferences: Record<string, unknown> }>('/account/preferences'),
+  savePreferences: (preferences: Record<string, unknown>) => request<{ preferences: Record<string, unknown> }>('/account/preferences', { method: 'PUT', body: JSON.stringify(preferences) }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
 }
