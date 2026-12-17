@@ -38,7 +38,6 @@
     "@types/react": "latest",
     "@types/react-dom": "latest",
     "tsx": "^4.19.2",
-    "typescript": "latest",
-    "@types/bcryptjs": "^2.4.6"
+    "typescript": "latest"
   }
 }
