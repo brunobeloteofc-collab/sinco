@@ -1581,7 +1581,7 @@ app.post('/api/auth/logout', async (req, res, next) => {
   try {
     const token = req.cookies[cookieName]
     if (token) await db.query('DELETE FROM sessions WHERE token_hash=$1', [hashSessionToken(token)])
-    res.clearCookie(cookieName, { httpOnly: true, secure: production, sameSite: 'lax', path: '/' })
+    res.clearCookie(cookieName, { httpOnly: true, secure: production, sameSite: production ? 'none' : 'lax', path: '/' })
     return res.status(204).end()
   } catch (error) { next(error) }
 })
