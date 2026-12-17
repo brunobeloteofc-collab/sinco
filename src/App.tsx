@@ -132,7 +132,7 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [selectedAction, setSelectedAction] = useState('')
   const [customizeOpen, setCustomizeOpen] = useState(false)
-  const [preferences, setPreferences] = useState(() => {
+  const [preferences, setPreferences] = useState<any>(() => {
     const defaults = { theme: 'light', fontScale: 'normal', widgets: { rhythm: true, questions: true, streak: true, goals: true } }
     try { return { ...defaults, ...JSON.parse(localStorage.getItem('sinco-preferences') || '{}') } }
     catch { return defaults }
