@@ -92,3 +92,23 @@
 
 .account-form textarea { width: 100%; min-height: 104px; resize: vertical; padding: 12px 13px; border: 1px solid var(--line, #dce2ea); border-radius: 10px; background: var(--surface, #fff); color: var(--text, #182235); font: inherit; }
 .account-form textarea:focus { outline: 2px solid rgba(54, 111, 190, .22); border-color: var(--primary, #376fbe); }
+
+.opportunity-modal { width: min(900px, calc(100vw - 32px)); max-height: min(88vh, 900px); overflow: auto; }
+.opportunity-filters { display: grid; grid-template-columns: minmax(180px,1fr) 150px 190px 40px; gap: 9px; margin: 18px 0; }
+.opportunity-search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line,#dce2ea); border-radius: 10px; padding: 0 11px; }
+.opportunity-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit; padding: 10px 0; }
+.opportunity-filters select { min-width: 0; border: 1px solid var(--line,#dce2ea); border-radius: 10px; padding: 9px; background: var(--surface,#fff); color: inherit; }
+.opportunity-results { display: grid; gap: 10px; }
+.opportunity-result { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 16px; border: 1px solid var(--line,#e7eaf0); border-radius: 13px; }
+.opportunity-result h3 { margin: 5px 0; font-size: 16px; }
+.opportunity-result p { margin: 0 0 5px; color: var(--muted,#6b7280); font-size: 13px; }
+.opportunity-result small { color: var(--muted,#6b7280); font-size: 11px; }
+.opportunity-links { display: flex; gap: 14px; margin-top: 9px; }
+.opportunity-links a { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--primary,#376fbe); text-decoration: none; }
+.empty-opportunities { padding: 34px 18px; text-align: center; border: 1px dashed var(--line,#dce2ea); border-radius: 13px; }
+.empty-opportunities p { max-width: 540px; margin: 8px auto 0; color: var(--muted,#6b7280); font-size: 13px; line-height: 1.6; }
+@media (max-width: 700px) {
+  .opportunity-filters { grid-template-columns: 1fr 1fr; }
+  .opportunity-search { grid-column: 1 / -1; }
+  .opportunity-result { align-items: flex-start; }
+}
