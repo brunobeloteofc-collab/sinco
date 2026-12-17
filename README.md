@@ -10,7 +10,7 @@ Plataforma inteligente de preparação para concursos públicos. O repositório 
 
 ## Desenvolvimento local
 
-Requisitos: Node.js 20+ e PostgreSQL.
+Requisitos: Node.js 22.13+ e PostgreSQL.
 
 1. Instale dependências: `npm install`.
 2. Copie `.env.example` para `.env`.
