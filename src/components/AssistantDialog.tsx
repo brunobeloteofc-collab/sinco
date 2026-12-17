@@ -28,7 +28,7 @@ export default function AssistantDialog({onClose,authenticated}:{onClose:()=>voi
    {!authenticated&&<div className="assistant-login-note">Entre na sua conta para ativar a conversa com IA.</div>}
    {error&&<p role="alert" className="auth-error">{error}</p>}
    <form className="assistant-compose" onSubmit={submit}><textarea rows={2} maxLength={6000} value={input} onChange={e=>setInput(e.target.value)} placeholder="Escreva sua dúvida..." disabled={busy||!authenticated}/><button className="primary-action" type="submit" disabled={busy||!input.trim()||!authenticated} aria-label="Enviar mensagem"><Send size={17}/></button></form>
-   <div className="assistant-footer"><span>As conversas desta sessão não são salvas no histórico da conta.</span><button onClick={()=>{setMessages([{role:'assistant',content:'Vamos começar uma nova conversa. Qual é sua dúvida?'}]);setError('')}}><RotateCcw size={13}/> Nova conversa</button></div>
+   <div className="assistant-footer"><span>Limite inicial de 30 respostas por dia. Conversas não são salvas no histórico da conta.</span><button onClick={()=>{setMessages([{role:'assistant',content:'Vamos começar uma nova conversa. Qual é sua dúvida?'}]);setError('')}}><RotateCcw size={13}/> Nova conversa</button></div>
   </section>
  </div>
 }
