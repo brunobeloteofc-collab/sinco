@@ -403,3 +403,7 @@
 .calendar-actions { display:flex; align-items:center; gap:8px; }
 .calendar-actions .secondary-action,.calendar-actions .primary-action { display:inline-flex; align-items:center; gap:6px; }
 @media(max-width:520px) { .calendar-toolbar { align-items:flex-start; flex-wrap:wrap; gap:10px; } .calendar-actions { width:100%; justify-content:flex-end; } }
+
+.planner-plan-summary { display:flex; flex-wrap:wrap; align-items:center; gap:7px 13px; margin:10px 0 14px; padding:11px 13px; border:1px solid var(--line,#e7eaf0); border-radius:11px; background:var(--surface-muted,#f8fafc); }
+.planner-plan-summary strong { flex-basis:100%; font-size:12px; }
+.planner-plan-summary span { color:var(--muted,#667085); font-size:10px; }
