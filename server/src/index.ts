@@ -223,11 +223,9 @@ app.post('/api/opportunities/:id/favorite', async (req, res, next) => {
     if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
     const parsed = z.string().uuid().safeParse(req.params.id)
     if (!parsed.success) return res.status(400).json({ error: 'Identificador inválido.' })
-    const result = await db.query('INSERT INTO opportunity_favorites(user_id,opportunity_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING opportunity_id', [userId,parsed.data])
-    if (!result.rowCount) {
-      const exists = await db.query('SELECT 1 FROM opportunities WHERE id=$1', [parsed.data])
-      if (!exists.rowCount) return res.status(404).json({ error: 'Oportunidade não encontrada.' })
-    }
+    const exists = await db.query('SELECT 1 FROM opportunities WHERE id=$1', [parsed.data])
+    if (!exists.rowCount) return res.status(404).json({ error: 'Oportunidade não encontrada.' })
+    await db.query('INSERT INTO opportunity_favorites(user_id,opportunity_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [userId,parsed.data])
     return res.status(204).end()
   } catch (error) { next(error) }
 })
