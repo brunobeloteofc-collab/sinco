@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "SinCo — Gestor do Concurseiro",
+  "short_name": "SinCo",
+  "description": "O melhor concurso é sempre o próximo.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#101d38",
+  "theme_color": "#101d38",
+  "icons": [
+    {
+      "src": "/icons/sinco-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
