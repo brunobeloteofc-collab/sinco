@@ -22,7 +22,7 @@ export default function OpportunityDialog({ onClose, authenticated }: Props) {
   useEffect(()=>{if(!authenticated)return;let active=true;sincoApi.favoriteOpportunities().then(result=>{if(active)setSaved(result.favorites.map(item=>String(item.id))) }).catch(()=>{if(active)setError('Não foi possível carregar seus concursos salvos.')});return()=>{active=false}},[authenticated])
   async function load() {
     setBusy(true); setError('')
-    try { const result = await sincoApi.opportunities(filters); setItems(result.opportunities) }
+    try { const result = await sincoApi.opportunities(filters); setItems(result.opportunities as Opportunity[]) }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível consultar as oportunidades.') }
     finally { setBusy(false) }
   }
