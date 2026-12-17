@@ -26,6 +26,10 @@ services:
         value: "7"
       - key: VITE_API_URL
         value: /api
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
       - key: CLOUDFLARE_TEXT_MODEL
         value: "@cf/google/gemma-3-12b-it"
 
