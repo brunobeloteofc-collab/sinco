@@ -152,6 +152,49 @@ app.put('/api/account/preferences', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/opportunities', async (req, res, next) => {
+  try {
+    const status = typeof req.query.status === 'string' ? req.query.status : null
+    const state = typeof req.query.state === 'string' ? req.query.state.toUpperCase() : null
+    const search = typeof req.query.q === 'string' ? req.query.q.trim().slice(0,100) : null
+    const allowed = ['planned','authorized','committee','board_defined','notice_published','applications_open','applications_closed','in_progress','completed','cancelled']
+    if (status && !allowed.includes(status)) return res.status(400).json({ error: 'Situação inválida.' })
+    if (state && !/^[A-Z]{2}$/.test(state)) return res.status(400).json({ error: 'UF inválida.' })
+    const result = await db.query(
+      `SELECT id,institution,position_title AS "positionTitle",education_level AS "educationLevel",
+        state_code AS state,municipality,organizer,status,source_url AS "sourceUrl",notice_url AS "noticeUrl",
+        published_at AS "publishedAt",applications_start_at AS "applicationsStartAt",
+        applications_end_at AS "applicationsEndAt",exam_at AS "examAt",verified_at AS "verifiedAt"
+       FROM opportunities
+       WHERE ($1::varchar IS NULL OR status=$1)
+         AND ($2::char(2) IS NULL OR state_code=$2)
+         AND ($3::text IS NULL OR institution ILIKE '%'||$3||'%' OR position_title ILIKE '%'||$3||'%')
+       ORDER BY COALESCE(applications_end_at,exam_at,published_at) ASC NULLS LAST
+       LIMIT 100`,
+      [status,state,search],
+    )
+    return res.json({ opportunities: result.rows })
+  } catch (error) { next(error) }
+})
+
+app.get('/api/opportunities/:id', async (req, res, next) => {
+  try {
+    const parsed = z.string().uuid().safeParse(req.params.id)
+    if (!parsed.success) return res.status(400).json({ error: 'Identificador inválido.' })
+    const result = await db.query(
+      `SELECT id,institution,position_title AS "positionTitle",education_level AS "educationLevel",
+        state_code AS state,municipality,organizer,status,source_url AS "sourceUrl",notice_url AS "noticeUrl",
+        published_at AS "publishedAt",applications_start_at AS "applicationsStartAt",
+        applications_end_at AS "applicationsEndAt",exam_at AS "examAt",verified_at AS "verifiedAt",
+        verification_note AS "verificationNote"
+       FROM opportunities WHERE id=$1`,
+      [parsed.data],
+    )
+    if (!result.rows[0]) return res.status(404).json({ error: 'Oportunidade não encontrada.' })
+    return res.json({ opportunity: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
 app.get('/api/dashboard/summary', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
