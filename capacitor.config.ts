@@ -4,11 +4,6 @@ const config: CapacitorConfig = {
   appId: 'com.sinco.concurseiro',
   appName: 'SinCo',
   webDir: 'dist',
-  bundledWebRuntime: false,
-  android: {
-    allowMixedContent: false,
-    backgroundColor: '#101d38',
-  },
   plugins: {
     SplashScreen: {
       launchShowDuration: 1400,
