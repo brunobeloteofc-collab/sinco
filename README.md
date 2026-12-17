@@ -95,3 +95,8 @@ A configuração inicial está em `render.yaml`. Ela cria um serviço web Node e
 
 ## Testes
 Execute `npm run test:server` para os testes unitários das utilidades de sessão. Execute `npm run build` e `npm run build:server` antes de cada implantação. A aprovação do CI não substitui testes de integração com PostgreSQL real nem testes ponta a ponta no navegador.
+
+
+## Aplicativo Android
+
+A estrutura inicial do app Android com Capacitor, instruções de build e limitações do APK de testes está em `docs/MOBILE_APP.md`.
