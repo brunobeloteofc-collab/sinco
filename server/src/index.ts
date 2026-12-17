@@ -19,7 +19,8 @@ const cookieName = process.env.COOKIE_NAME || 'sinco_session'
 const days = Math.min(Math.max(Number(process.env.SESSION_DAYS || 7), 1), 30)
 const production = process.env.NODE_ENV === 'production'
 const publicRegistrationEnabled = !production || process.env.ALLOW_PUBLIC_REGISTRATION === 'true'
-const allowedOrigins = new Set([origin, process.env.RENDER_EXTERNAL_URL].filter((value): value is string => Boolean(value)))
+const nativeAppOrigins = ['https://localhost', 'capacitor://localhost']
+const allowedOrigins = new Set([origin, process.env.RENDER_EXTERNAL_URL, ...nativeAppOrigins].filter((value): value is string => Boolean(value)))
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) throw new Error('SESSION_SECRET deve conter ao menos 32 caracteres.')
 
 app.disable('x-powered-by')
@@ -44,7 +45,7 @@ const credentials = z.object({
   password: z.string().min(12).max(128),
 })
 function setCookie(res: express.Response, token: string, expires: Date) {
-  res.cookie(cookieName, token, { httpOnly: true, secure: production, sameSite: 'lax', expires, path: '/' })
+  res.cookie(cookieName, token, { httpOnly: true, secure: production, sameSite: production ? 'none' : 'lax', expires, path: '/' })
 }
 
 app.get('/api/config', (_req, res) => res.json({ registrationEnabled: publicRegistrationEnabled, sincoPlusLaunchDate: process.env.SINCO_PLUS_LAUNCH_DATE || null }))
