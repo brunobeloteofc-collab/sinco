@@ -961,6 +961,39 @@ app.post('/api/diary', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.patch('/api/diary/:entryId', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para atualizar seu diário.' })
+    const id = z.string().uuid().safeParse(req.params.entryId)
+    const parsed = z.object({
+      title: z.string().trim().min(2).max(180).optional(),
+      body: z.string().max(12000).optional(),
+      mood: z.enum(['motivated','focused','tired','anxious','neutral']).nullable().optional(),
+    }).strict().refine(value=>Object.keys(value).length>0).safeParse(req.body)
+    if (!id.success || !parsed.success) return res.status(400).json({ error: 'Confira os dados do registro.' })
+    const result = await db.query(
+      `UPDATE diary_entries SET title=COALESCE($1,title),body=COALESCE($2,body),mood=COALESCE($3,mood),updated_at=NOW()
+       WHERE id=$4 AND user_id=$5 RETURNING id,title,body,mood,created_at AS "createdAt",updated_at AS "updatedAt"`,
+      [parsed.data.title??null,parsed.data.body??null,parsed.data.mood??null,id.data,userId],
+    )
+    if (!result.rowCount) return res.status(404).json({ error: 'Registro não encontrado.' })
+    return res.json({ entry: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.delete('/api/diary/:entryId', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para excluir registros.' })
+    const id = z.string().uuid().safeParse(req.params.entryId)
+    if (!id.success) return res.status(400).json({ error: 'Registro inválido.' })
+    const result = await db.query('DELETE FROM diary_entries WHERE id=$1 AND user_id=$2 RETURNING id',[id.data,userId])
+    if (!result.rowCount) return res.status(404).json({ error: 'Registro não encontrado.' })
+    return res.status(204).end()
+  } catch (error) { next(error) }
+})
+
 app.post('/api/auth/logout', async (req, res, next) => {
   try {
     const token = req.cookies[cookieName]
