@@ -238,3 +238,23 @@
 .coin-balance span { color:var(--muted,#667085); font-size:12px; }
 .alex-wallet>p { max-width:520px; margin:18px auto 0; color:var(--muted,#667085); font-size:12px; line-height:1.65; }
 @media(max-width:620px) { .alex-customize { grid-template-columns:1fr; } .alex-store-grid { grid-template-columns:1fr; } }
+
+.performance-modal { width:min(900px,calc(100vw - 32px)); max-height:min(88vh,900px); overflow:auto; }
+.performance-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:18px 0; }
+.performance-metrics article { display:grid; gap:7px; padding:14px; border:1px solid var(--line,#e7eaf0); border-radius:12px; color:var(--primary,#376fbe); }
+.performance-metrics strong { color:var(--text,#172844); font:800 23px Manrope; }
+.performance-metrics span { color:var(--muted,#667085); font-size:10px; }
+.performance-section { margin:18px 0; padding:16px; border:1px solid var(--line,#e7eaf0); border-radius:13px; }
+.performance-section h3 { display:flex; align-items:center; gap:7px; margin:0 0 13px; font-size:13px; }
+.performance-bars { display:grid; gap:9px; }
+.performance-bar-row { display:grid; grid-template-columns:45px 1fr 55px; align-items:center; gap:9px; font-size:10px; }
+.performance-bar-row>span,.performance-bar-row>b { color:var(--muted,#667085); }
+.performance-bar-row>div { height:8px; overflow:hidden; border-radius:99px; background:var(--surface-muted,#eef2f7); }
+.performance-bar-row i { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#376fbe,#8ca8ce); }
+.performance-columns { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.performance-simple-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line,#e7eaf0); font-size:12px; }
+.performance-simple-row:last-child { border-bottom:0; }
+.performance-simple-row span { display:grid; gap:4px; }
+.performance-simple-row small { color:var(--muted,#667085); font-size:10px; }
+.performance-simple-row>b { white-space:nowrap; }
+@media(max-width:650px) { .performance-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .performance-columns { grid-template-columns:1fr; } }
