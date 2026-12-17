@@ -16,7 +16,7 @@ Requisitos: Node.js 20+ e PostgreSQL.
 2. Copie `.env.example` para `.env`.
 3. Inicie PostgreSQL local com `docker compose up -d database` ou use uma instância PostgreSQL existente.
 4. Configure `DATABASE_URL=postgresql://sinco:local-sinco-dev@localhost:5432/sinco`, `WEB_ORIGIN` e um `SESSION_SECRET` aleatório com pelo menos 32 caracteres.
-5. Aplique as migrações em ordem: `001_initial.sql`, `002_learning_core.sql` e `003_community_gamification_sources.sql` e `004_profile_notifications_privacy.sql`.
+5. Aplique as migrações automaticamente: `npm run db:migrate`.
 6. Inicie a API: `npm run dev:server`.
 7. Em outro terminal, inicie a interface: `npm run dev`.
 
