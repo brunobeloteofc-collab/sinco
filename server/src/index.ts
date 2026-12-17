@@ -252,7 +252,7 @@ app.get('/api/account/export', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
-    const [account, preferences, consents, sessions, diary, attempts, favorites, achievements, wallet] = await Promise.all([
+    const [account, preferences, consents, sessions, diary, attempts, favorites, achievements, wallet, plans, planItems, aiUsage] = await Promise.all([
       db.query('SELECT id,email,display_name AS "displayName",profile_data AS "profileData",created_at AS "createdAt" FROM users WHERE id=$1', [userId]),
       db.query('SELECT preferences FROM user_preferences WHERE user_id=$1', [userId]),
       db.query('SELECT consent_type AS type,granted,policy_version AS "policyVersion",recorded_at AS "recordedAt" FROM user_consents WHERE user_id=$1 ORDER BY recorded_at', [userId]),
@@ -262,10 +262,13 @@ app.get('/api/account/export', async (req, res, next) => {
       db.query('SELECT opportunity_id AS "opportunityId",created_at AS "savedAt" FROM opportunity_favorites WHERE user_id=$1', [userId]),
       db.query('SELECT a.achievement_key AS "achievementKey",a.title,ua.earned_at AS "earnedAt" FROM user_achievements ua JOIN achievements a ON a.id=ua.achievement_id WHERE ua.user_id=$1', [userId]),
       db.query('SELECT balance FROM sincoin_wallets WHERE user_id=$1', [userId]),
+      db.query('SELECT id,title,target_exam AS "targetExam",target_date AS "targetDate",weekly_minutes AS "weeklyMinutes",active,created_at AS "createdAt" FROM study_plans WHERE user_id=$1 ORDER BY created_at', [userId]),
+      db.query('SELECT item.id,item.plan_id AS "planId",item.title,item.subject_id AS "subjectId",item.weekday,item.duration_minutes AS "durationMinutes",item.position FROM study_plan_items item JOIN study_plans plan ON plan.id=item.plan_id WHERE plan.user_id=$1 ORDER BY item.weekday,item.position', [userId]),
+      db.query('SELECT provider,model,input_characters AS "inputCharacters",output_characters AS "outputCharacters",status,created_at AS "createdAt" FROM ai_usage WHERE user_id=$1 ORDER BY created_at', [userId]),
     ])
     await db.query("INSERT INTO audit_events(user_id,event_type) VALUES($1,'privacy.data_export')", [userId])
     res.setHeader('Content-Disposition', 'attachment; filename="sinco-dados-pessoais.json"')
-    return res.json({ exportedAt: new Date().toISOString(), account: account.rows[0], preferences: preferences.rows[0]?.preferences ?? {}, consents: consents.rows, studySessions: sessions.rows, diaryEntries: diary.rows, questionAttempts: attempts.rows, opportunityFavorites: favorites.rows, achievements: achievements.rows, sincoins: wallet.rows[0]?.balance ?? 0 })
+    return res.json({ exportedAt: new Date().toISOString(), account: account.rows[0], preferences: preferences.rows[0]?.preferences ?? {}, consents: consents.rows, studySessions: sessions.rows, studyPlans: plans.rows, studyPlanItems: planItems.rows, diaryEntries: diary.rows, questionAttempts: attempts.rows, opportunityFavorites: favorites.rows, achievements: achievements.rows, sincoins: wallet.rows[0]?.balance ?? 0, aiUsage: aiUsage.rows })
   } catch (error) { next(error) }
 })
 
