@@ -61,5 +61,7 @@ export const sincoApi = {
   questions: (subjectId?: string, limit = 20) => request<{ questions: Array<{ id: string; subjectId: string | null; origin: 'official'|'generated'; institution: string | null; examBoard: string | null; examYear: number | null; statement: string; alternatives: unknown[] }> }>(`/questions?limit=${limit}${subjectId ? '&subjectId=' + encodeURIComponent(subjectId) : ''}`),
   submitQuestionAttempt: (questionId: string, data: { selectedAnswer: string; elapsedSeconds: number }) => request<{ isCorrect: boolean; explanation: string | null }>(`/questions/${questionId}/attempt`, { method: 'POST', body: JSON.stringify(data) }),
   createDiaryEntry: (data: { title: string; body?: string; mood?: 'motivated'|'focused'|'tired'|'anxious'|'neutral' }) => request<{ entry: { id: string; title: string; body: string | null; createdAt: string } }>('/diary', { method: 'POST', body: JSON.stringify(data) }),
+  updateDiaryEntry: (id: string, data: { title?: string; body?: string; mood?: 'motivated'|'focused'|'tired'|'anxious'|'neutral'|null }) => request<{ entry: { id: string; title: string; body: string | null; mood: string | null; createdAt: string; updatedAt: string } }>(`/diary/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteDiaryEntry: (id: string) => request<void>(`/diary/${id}`, { method: 'DELETE' }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
 }
