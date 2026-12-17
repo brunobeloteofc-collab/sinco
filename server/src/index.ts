@@ -14,7 +14,7 @@ import { createSessionToken, hashSessionToken, sessionExpiry } from './security.
 
 const app = express()
 const port = Number(process.env.PORT || 4000)
-const origin = process.env.WEB_ORIGIN || 'http://localhost:5173'
+const origin = process.env.WEB_ORIGIN || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173')
 const cookieName = process.env.COOKIE_NAME || 'sinco_session'
 const days = Math.min(Math.max(Number(process.env.SESSION_DAYS || 7), 1), 30)
 const production = process.env.NODE_ENV === 'production'
@@ -1536,9 +1536,9 @@ app.post('/api/auth/logout', async (req, res, next) => {
 })
 
 const frontendDirectory = resolve(process.cwd(), 'dist')
-app.use(express.static(frontendDirectory, { index: false, maxAge: production ? '1h' : 0 }))
+app.use(express.static(frontendDirectory, { index: false, maxAge: production ? '1h' : 0, setHeaders: (res, filePath) => { if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-store') } }))
 app.use((req, res, next) => {
-  if (req.method !== 'GET' || req.path === '/api' || req.path.startsWith('/api/')) return next()
+  if (req.method !== 'GET' || req.path === '/api' || req.path.startsWith('/api/') || req.path.includes('.')) return next()
   res.sendFile(resolve(frontendDirectory, 'index.html'), error => {
     if (error) next(error)
   })
