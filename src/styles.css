@@ -419,3 +419,10 @@
 .session-history-item>span { display:flex; align-items:center; gap:5px; white-space:nowrap; color:var(--muted,#667085); font-size:11px; }
 
 .question-meta a { display:inline-flex; align-items:center; gap:5px; color:var(--brand,#2455a6); font-size:10px; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+
+.planner-progress { flex-basis:100%; display:grid; gap:7px; margin-top:4px; }
+.planner-progress>div:first-child { display:flex; justify-content:space-between; gap:10px; }
+.planner-progress>div:first-child span,.planner-progress>div:first-child b { font-size:10px; }
+.planner-progress>div:first-child span { color:var(--muted,#667085); }
+.planner-progress-track { height:7px; overflow:hidden; border-radius:99px; background:var(--line,#e7eaf0); }
+.planner-progress-track i { display:block; height:100%; border-radius:inherit; background:var(--brand,#2455a6); transition:width .25s ease; }
