@@ -176,3 +176,5 @@
 .assistant-footer button { display:flex; align-items:center; gap:5px; border:0; background:transparent; color:var(--primary,#376fbe); cursor:pointer; font-size:11px; }
 .assistant-login-note { padding:10px; color:var(--muted,#667085); font-size:12px; text-align:center; }
 @media(max-width:600px) { .assistant-modal { width:calc(100vw - 18px); height:calc(100dvh - 20px); max-height:calc(100dvh - 20px); } .assistant-footer { align-items:flex-start; flex-direction:column; } }
+
+.favorites-toolbar { display:flex; justify-content:space-between; align-items:center; margin:16px 0; color:var(--muted,#667085); font-size:12px; }
