@@ -199,14 +199,18 @@ export default function App() {
 
   const navigate = (label: string) => { setActive(label); setMobileOpen(false); setQuery(''); setSelectedAction('') }
   const exportAccountData = async () => {
-    const data = authUser ? await sincoApi.exportAccountData() : { profile, privacy, alertPrefs, preferences }
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'meus-dados-sinco.json'
-    link.click()
-    URL.revokeObjectURL(url)
+    try {
+      const data = authUser ? await sincoApi.exportAccountData() : { profile, privacy, alertPrefs, preferences }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'meus-dados-sinco.json'
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Não foi possível exportar seus dados.')
+    }
   }
 
   return <div className="app-shell">
