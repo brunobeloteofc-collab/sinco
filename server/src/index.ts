@@ -477,13 +477,51 @@ app.post('/api/community/posts/:postId/report', communityPostLimiter, async (req
       details: z.string().max(2000).optional(),
     }).strict().safeParse(req.body)
     if (!id.success || !parsed.success) return res.status(400).json({ error: 'Confira os dados da denúncia.' })
-    const post = await db.query("SELECT id FROM community_posts WHERE id=$1 AND status='published'",[id.data])
+    const post = await db.query("SELECT id,author_id AS \"authorId\" FROM community_posts WHERE id=$1 AND status='published'",[id.data])
     if (!post.rowCount) return res.status(404).json({ error: 'Publicação não encontrada.' })
+    if (post.rows[0].authorId === userId) return res.status(400).json({ error: 'Você não pode denunciar sua própria publicação.' })
     const result = await db.query(
       'INSERT INTO community_reports(reporter_id,post_id,reason,details) VALUES($1,$2,$3,$4) RETURNING id,status,created_at AS "createdAt"',
       [userId,id.data,parsed.data.reason,parsed.data.details??null],
     )
     return res.status(201).json({ report: result.rows[0] })
+  } catch (error) {
+    if ((error as {code?:string}).code === '23505') return res.status(409).json({ error: 'Você já denunciou esta publicação.' })
+    next(error)
+  }
+})
+
+app.get('/api/admin/community/reports', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    if (!(await hasAdminPermission(userId,'community.moderate'))) return res.status(403).json({ error: 'Acesso restrito à moderação.' })
+    const result = await db.query(
+      `SELECT report.id,report.reason,report.details,report.status,report.created_at AS "createdAt",
+        post.id AS "postId",post.title AS "postTitle",reporter.display_name AS "reporterName"
+       FROM community_reports report JOIN community_posts post ON post.id=report.post_id
+       JOIN users reporter ON reporter.id=report.reporter_id
+       WHERE report.status IN ('pending','reviewing') ORDER BY report.created_at ASC LIMIT 100`,
+    )
+    return res.json({ reports: result.rows })
+  } catch (error) { next(error) }
+})
+
+app.patch('/api/admin/community/reports/:reportId', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    if (!(await hasAdminPermission(userId,'community.moderate'))) return res.status(403).json({ error: 'Acesso restrito à moderação.' })
+    const id = z.string().uuid().safeParse(req.params.reportId)
+    const parsed = z.object({ status: z.enum(['reviewing','resolved','dismissed']) }).strict().safeParse(req.body)
+    if (!id.success || !parsed.success) return res.status(400).json({ error: 'Atualização de denúncia inválida.' })
+    const result = await db.query(
+      'UPDATE community_reports SET status=$1,resolved_at=CASE WHEN $1 IN (\'resolved\',\'dismissed\') THEN NOW() ELSE NULL END WHERE id=$2 RETURNING id,status',
+      [parsed.data.status,id.data],
+    )
+    if (!result.rowCount) return res.status(404).json({ error: 'Denúncia não encontrada.' })
+    await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'community.report.reviewed',$2::jsonb)",[userId,JSON.stringify({reportId:id.data,status:parsed.data.status})])
+    return res.json({ report: result.rows[0] })
   } catch (error) { next(error) }
 })
 
