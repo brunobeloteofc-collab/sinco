@@ -17,7 +17,8 @@ Requisitos: Node.js 20+ e PostgreSQL.
 3. Inicie PostgreSQL local com `docker compose up -d database` ou use uma instância PostgreSQL existente.
 4. Configure `DATABASE_URL=postgresql://sinco:local-sinco-dev@localhost:5432/sinco`, `WEB_ORIGIN` e um `SESSION_SECRET` aleatório com pelo menos 32 caracteres.
 5. Aplique as migrações automaticamente: `npm run db:migrate`.
-6. Inicie a API: `npm run dev:server`.
+6. Para ativar a IA, configure `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_TEXT_MODEL` no ambiente do servidor. O token deve permanecer somente no backend.
+7. Inicie a API: `npm run dev:server`.
 7. Em outro terminal, inicie a interface: `npm run dev`.
 
 A API usa a porta 4000 por padrão e disponibiliza `GET /api/health`.
@@ -45,7 +46,7 @@ A API usa a porta 4000 por padrão e disponibiliza `GET /api/health`.
 A migração inicial cria usuários, sessões, consentimentos, preferências e eventos de auditoria. Os registros de consentimento foram separados dos dados de perfil para permitir trilha de alterações.
 
 ## Estado do projeto
-O dashboard e as preferências visuais já possuem uma camada demonstrativa no navegador. A estrutura de API, autenticação e banco foi adicionada ao repositório, mas ainda precisa ser instalada, compilada e testada com PostgreSQL real. A interface já possui cadastro/login, restauração de sessão e sincronização inicial do perfil e das preferências com a API. Também faltam verificação e recuperação de e-mail, gestão de sessões, fluxos LGPD completos, testes automatizados, integração de fontes oficiais, IA e implantação. Não use esta versão como serviço público até concluir testes, revisão de segurança e configuração de produção.
+O dashboard e as preferências visuais já possuem uma camada demonstrativa no navegador. A estrutura de API, autenticação e banco foi adicionada ao repositório, mas ainda precisa ser instalada, compilada e testada com PostgreSQL real. A interface já possui cadastro/login, restauração de sessão e sincronização inicial do perfil e das preferências com a API. Também faltam verificação e recuperação de e-mail, gestão de sessões, fluxos LGPD completos, testes automatizados, integração automatizada de fontes oficiais, aplicação móvel e implantação. Não use esta versão como serviço público até concluir testes, revisão de segurança e configuração de produção.
 
 ## Segurança e configuração
 Nunca coloque segredos reais no Git. Em produção, use HTTPS, configure as variáveis no provedor de hospedagem, restrinja a origem web e configure backups e monitoramento do banco.
