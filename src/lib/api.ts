@@ -48,6 +48,7 @@ export const sincoApi = {
   notifications: (unread = false) => request<{ notifications: Array<{ id: string; category: string; title: string; body: string; targetUrl: string | null; readAt: string | null; createdAt: string }>; unreadCount: number }>(`/notifications${unread ? '?unread=true' : ''}`),
   markNotificationRead: (id: string) => request<void>(`/notifications/${id}/read`, { method: 'PATCH' }),
   markAllNotificationsRead: () => request<void>('/notifications/read-all', { method: 'POST' }),
+  performance: () => request<{ totals: { totalMinutes: number; totalSessions: number; totalQuestions: number; correctQuestions: number; diaryEntries: number }; daily: Array<{ day: string; minutes: number }>; subjects: Array<{ subject: string; minutes: number }>; questionSubjects: Array<{ subject: string; questions: number; correct: number }>; recent: Array<{ title: string; durationMinutes: number; studiedAt: string }> }>('/performance'),
   dashboardSummary: () => request<{ summary: { minutesThisWeek: number; questionsThisWeek: number; correctThisWeek: number; diaryEntries: number; studyDaysThisWeek: number; achievementsEarned: number } }>('/dashboard/summary'),
   studyPlans: () => request<{ plans: Array<Record<string, unknown>> }>('/study/plans'),
   createStudyPlan: (data: { title: string; targetExam?: string; targetDate?: string; weeklyMinutes?: number }) => request<{ plan: Record<string, unknown> }>('/study/plans', { method: 'POST', body: JSON.stringify(data) }),
