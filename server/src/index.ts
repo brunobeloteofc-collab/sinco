@@ -565,7 +565,9 @@ app.get('/api/dashboard/summary', async (req, res, next) => {
         COALESCE((SELECT SUM(duration_minutes) FROM study_sessions WHERE user_id=$1 AND studied_at >= date_trunc('week',NOW())),0)::int AS "minutesThisWeek",
         (SELECT COUNT(*) FROM question_attempts WHERE user_id=$1 AND attempted_at >= date_trunc('week',NOW()))::int AS "questionsThisWeek",
         (SELECT COUNT(*) FROM question_attempts WHERE user_id=$1 AND is_correct=TRUE AND attempted_at >= date_trunc('week',NOW()))::int AS "correctThisWeek",
-        (SELECT COUNT(*) FROM diary_entries WHERE user_id=$1)::int AS "diaryEntries"`,
+        (SELECT COUNT(*) FROM diary_entries WHERE user_id=$1)::int AS "diaryEntries",
+        (SELECT COUNT(DISTINCT studied_at::date) FROM study_sessions WHERE user_id=$1 AND studied_at >= date_trunc('week',NOW()))::int AS "studyDaysThisWeek",
+        (SELECT COUNT(*) FROM user_achievements WHERE user_id=$1)::int AS "achievementsEarned"`,
       [userId],
     )
     return res.json({ summary: result.rows[0] })
