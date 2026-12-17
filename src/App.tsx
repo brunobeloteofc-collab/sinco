@@ -166,7 +166,7 @@ export default function App() {
   })
   useEffect(() => { sincoApi.me().then(({ user }) => { setAuthUser(user); setProfile((p: any) => ({ ...p, displayName: user.displayName, email: user.email })) }).catch(() => setAuthUser(null)) }, [])
   useEffect(() => { if (authUser) sincoApi.dashboardSummary().then(({summary}) => setSummary(summary)).catch(() => setSummary(null)); else setSummary(null) }, [authUser?.id])
-  useEffect(() => { sincoApi.opportunities({status:'applications_open'}).then(({opportunities}) => setFeaturedOpportunities(opportunities as typeof featuredOpportunities)).catch(() => setFeaturedOpportunities([])) }, [])
+  useEffect(() => { sincoApi.opportunities({status:'applications_open'}).then(({opportunities}) => setFeaturedOpportunities(opportunities as unknown as typeof featuredOpportunities)).catch(() => setFeaturedOpportunities([])) }, [])
   useEffect(() => { if (authUser && accountOpen && accountTab === 'privacy') sincoApi.accountSessions().then(({sessions}) => setSessions(sessions)).catch(() => setSessions([])) }, [authUser?.id, accountOpen, accountTab])
   useEffect(() => {
     if (!authUser) { setRemotePrefsLoaded(false); return }
