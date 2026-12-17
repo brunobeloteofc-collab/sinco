@@ -190,6 +190,7 @@ async function awardActivityReward(userId: string, reason: string, referenceId: 
   try {
     await client.query('BEGIN')
     await client.query('INSERT INTO sincoin_wallets(user_id,balance) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING',[userId])
+    await client.query('SELECT user_id FROM sincoin_wallets WHERE user_id=$1 FOR UPDATE',[userId])
     const daily = await client.query(
       "SELECT COALESCE(SUM(amount),0)::int AS total FROM sincoin_ledger WHERE user_id=$1 AND reason LIKE 'activity.%' AND created_at>=CURRENT_DATE",
       [userId],
@@ -601,6 +602,10 @@ app.post('/api/study/sessions', async (req, res, next) => {
        RETURNING id,title,notes,duration_minutes AS "durationMinutes",studied_at AS "studiedAt",subject_id AS "subjectId"`,
       [userId,parsed.data.title,parsed.data.notes ?? null,parsed.data.durationMinutes,parsed.data.subjectId ?? null,parsed.data.studiedAt ?? null],
     )
+    await awardActivityReward(userId,'activity.study_session',result.rows[0].id,2).catch(error=>console.error('Falha ao conceder SinCoins:',error))
+    const sessionCount = await db.query('SELECT COUNT(*)::int AS total FROM study_sessions WHERE user_id=$1',[userId])
+    if (sessionCount.rows[0]?.total >= 1) await grantAchievement(userId,'first_session').catch(error=>console.error('Falha ao registrar conquista:',error))
+    if (sessionCount.rows[0]?.total >= 5) await grantAchievement(userId,'five_sessions').catch(error=>console.error('Falha ao registrar conquista:',error))
     return res.status(201).json({ session: result.rows[0] })
   } catch (error) { next(error) }
 })
@@ -768,10 +773,13 @@ app.post('/api/questions/:questionId/attempt', async (req, res, next) => {
     const question = await db.query('SELECT answer_key,explanation FROM question_items WHERE id=$1 AND (origin=\'official\' OR reviewed=TRUE)', [params.data])
     if (!question.rows[0]) return res.status(404).json({ error: 'Questão não encontrada.' })
     const isCorrect = String(question.rows[0].answer_key || '').toLowerCase() === body.data.selectedAnswer.toLowerCase()
-    await db.query(
-      'INSERT INTO question_attempts(user_id,question_id,selected_answer,is_correct,elapsed_seconds) VALUES($1,$2,$3,$4,$5)',
+    const attempt = await db.query(
+      'INSERT INTO question_attempts(user_id,question_id,selected_answer,is_correct,elapsed_seconds) VALUES($1,$2,$3,$4,$5) RETURNING id',
       [userId,params.data,body.data.selectedAnswer,isCorrect,body.data.elapsedSeconds],
     )
+    await awardActivityReward(userId,'activity.question_attempt',attempt.rows[0].id,1).catch(error=>console.error('Falha ao conceder SinCoins:',error))
+    const attemptCount = await db.query('SELECT COUNT(*)::int AS total FROM question_attempts WHERE user_id=$1',[userId])
+    if (attemptCount.rows[0]?.total >= 1) await grantAchievement(userId,'first_question').catch(error=>console.error('Falha ao registrar conquista:',error))
     return res.status(201).json({ isCorrect, explanation: question.rows[0].explanation })
   } catch (error) { next(error) }
 })
@@ -802,6 +810,8 @@ app.post('/api/diary', async (req, res, next) => {
       'INSERT INTO diary_entries(user_id,title,body,mood) VALUES($1,$2,$3,$4) RETURNING id,title,body,mood,created_at AS "createdAt"',
       [userId,parsed.data.title,parsed.data.body ?? null,parsed.data.mood ?? null],
     )
+    await awardActivityReward(userId,'activity.diary_entry',result.rows[0].id,1).catch(error=>console.error('Falha ao conceder SinCoins:',error))
+    await grantAchievement(userId,'first_diary').catch(error=>console.error('Falha ao registrar conquista:',error))
     return res.status(201).json({ entry: result.rows[0] })
   } catch (error) { next(error) }
 })
