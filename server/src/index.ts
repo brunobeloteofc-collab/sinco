@@ -434,7 +434,7 @@ app.get('/api/gamification/summary', async (req, res, next) => {
       db.query('SELECT a.achievement_key AS "achievementKey",a.title,a.description,a.icon_key AS "iconKey",ua.earned_at AS "earnedAt" FROM user_achievements ua JOIN achievements a ON a.id=ua.achievement_id WHERE ua.user_id=$1 ORDER BY ua.earned_at DESC',[userId]),
       db.query('SELECT amount,reason,created_at AS "createdAt" FROM sincoin_ledger WHERE user_id=$1 ORDER BY created_at DESC LIMIT 30',[userId]),
     ])
-    return res.json({ balance: wallet.rows[0]?.balance ?? 0, achievements: achievements.rows, ledger: ledger.rows })
+    return res.json({ balance: Number(wallet.rows[0]?.balance ?? 0), achievements: achievements.rows, ledger: ledger.rows })
   } catch (error) { next(error) }
 })
 
@@ -476,7 +476,7 @@ app.get('/api/alex/store', async (req, res, next) => {
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) return res.status(401).json({ error: 'Faça login para acessar o inventário.' })
     const result = await db.query(
-      `SELECT item.id,item.item_key AS "itemKey",item.name,item.description,item.category,item.unlock_cost AS "unlockCost",
+      `SELECT item.id,item.item_key AS "itemKey",item.name,item.description,item.category,item.unlock_cost::int AS "unlockCost",
         (owned.item_id IS NOT NULL) AS unlocked
        FROM cosmetic_items item LEFT JOIN user_cosmetics owned ON owned.item_id=item.id AND owned.user_id=$1
        WHERE item.active=TRUE ORDER BY item.unlock_cost,item.name`,
