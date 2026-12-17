@@ -16,7 +16,7 @@ export default function StudyPlannerDialog({onClose}:{onClose:()=>void}) {
  const [error,setError]=useState('')
  async function loadPlans() {
   setBusy(true);setError('')
-  try {const [p,s]=await Promise.all([sincoApi.studyPlans(),sincoApi.subjects()]);setPlans(p.plans as Plan[]);setSubjects(s.subjects);if(!selected&&p.plans[0])setSelected(p.plans[0].id)}
+  try {const [p,s]=await Promise.all([sincoApi.studyPlans(),sincoApi.subjects()]);const loaded=p.plans as Plan[];setPlans(loaded);setSubjects(s.subjects);if(!selected&&loaded[0])setSelected(loaded[0].id)}
   catch(e){setError(e instanceof Error?e.message:'Não foi possível carregar seus planos.')}
   finally{setBusy(false)}
  }
