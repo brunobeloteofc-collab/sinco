@@ -4,6 +4,7 @@ import LearningDialog from './components/LearningDialog'
 import OpportunityDialog from './components/OpportunityDialog'
 import QuestionPracticeDialog from './components/QuestionPracticeDialog'
 import StudyPlannerDialog from './components/StudyPlannerDialog'
+import AssistantDialog from './components/AssistantDialog'
 import { sincoApi, type SinCoUser } from './lib/api'
 import {
   LayoutDashboard, Search, BookOpen, GraduationCap, Library, Users,
@@ -144,6 +145,7 @@ export default function App() {
   const [opportunitiesOpen, setOpportunitiesOpen] = useState(false)
   const [questionsOpen, setQuestionsOpen] = useState(false)
   const [plannerOpen, setPlannerOpen] = useState(false)
+  const [assistantOpen, setAssistantOpen] = useState(false)
   const [authUser, setAuthUser] = useState<SinCoUser | null>(null)
   const [summary, setSummary] = useState<{minutesThisWeek:number;questionsThisWeek:number;correctThisWeek:number;diaryEntries:number}|null>(null)
   const [sessions, setSessions] = useState<Array<{id:string;createdAt:string;userAgent:string|null;current:boolean}>>([])
@@ -230,10 +232,11 @@ export default function App() {
         </> : currentModule ? <>
           <div className="module-heading"><div><div className="eyebrow"><span className="eyebrow-line"/>{currentModule.eyebrow}</div><h1>{currentModule.title}</h1><p>{currentModule.description}</p></div><div className="module-mark"><Compass size={25}/></div></div>
           <div className="module-toolbar"><div><span className="eyebrow">CENTRAL DA ÁREA</span><h2>O que você deseja fazer?</h2></div><span className="module-count">{currentModule.cards.length} áreas disponíveis</span></div>
-          <section className="module-grid">{currentModule.cards.filter(card => !query || (card.title+' '+card.description).toLowerCase().includes(query.toLowerCase())).map((card,i)=>{const Icon=card.icon;return <button className="module-card" key={card.title} onClick={()=>{if(active==='Concursos e oportunidades' && card.title==='Todos os concursos')setOpportunitiesOpen(true);else if(active==='Preparação' && card.title==='Questões e simulados')setQuestionsOpen(true);else if(active==='Preparação' && card.title==='Meu plano de estudos')setPlannerOpen(true);else if(active==='Diário do concurseiro' && card.title==='Novo registro')setLearningMode('diary');else setSelectedAction(card.title)}}><div className="module-card-top"><span className={`module-icon tone-${i%4}`}><Icon size={20}/></span>{card.tag && <span className="module-tag">{card.tag}</span>}</div><h3>{card.title}</h3><p>{card.description}</p><span className="module-action">{card.action} <ArrowUpRight size={14}/></span></button>})}</section>
+          <section className="module-grid">{currentModule.cards.filter(card => !query || (card.title+' '+card.description).toLowerCase().includes(query.toLowerCase())).map((card,i)=>{const Icon=card.icon;return <button className="module-card" key={card.title} onClick={()=>{if(active==='SinCo Assistente' || card.title==='SinCo Assistente')setAssistantOpen(true);else if(active==='Concursos e oportunidades' && card.title==='Todos os concursos')setOpportunitiesOpen(true);else if(active==='Preparação' && card.title==='Questões e simulados')setQuestionsOpen(true);else if(active==='Preparação' && card.title==='Meu plano de estudos')setPlannerOpen(true);else if(active==='Diário do concurseiro' && card.title==='Novo registro')setLearningMode('diary');else setSelectedAction(card.title)}}><div className="module-card-top"><span className={`module-icon tone-${i%4}`}><Icon size={20}/></span>{card.tag && <span className="module-tag">{card.tag}</span>}</div><h3>{card.title}</h3><p>{card.description}</p><span className="module-action">{card.action} <ArrowUpRight size={14}/></span></button>})}</section>
           <section className="quick-panel"><div><span className="eyebrow">ATALHOS</span><h3>Acesse rapidamente</h3></div><div className="quick-list">{filteredQuick.map(item=><button key={item} onClick={()=>{if(item==='Registrar sessão')setLearningMode('session');else if(active==='Concursos e oportunidades')setOpportunitiesOpen(true);else if(active==='Preparação' && item==='Plano semanal')setPlannerOpen(true);else setSelectedAction(item)}}>{item}<ArrowUpRight size={13}/></button>)}{filteredQuick.length===0 && <span className="no-results">Nenhum atalho corresponde à busca.</span>}</div></section>
           {selectedAction && <div className="action-notice"><div className="action-notice-icon"><Sparkles size={18}/></div><div><strong>{selectedAction}</strong><p>Esta área está na estrutura inicial do SinCo. A próxima etapa é conectar este módulo aos seus recursos e dados.</p></div><button onClick={()=>setSelectedAction('')} aria-label="Fechar"><X size={17}/></button></div>}
         </> : <div className="module-heading"><div><div className="eyebrow">SINCO</div><h1>{active}</h1><p>Esta área está sendo preparada.</p></div></div>}
+        {assistantOpen && <AssistantDialog onClose={() => setAssistantOpen(false)} authenticated={!!authUser} />}
         {plannerOpen && <StudyPlannerDialog onClose={() => setPlannerOpen(false)} />}
         {questionsOpen && <QuestionPracticeDialog onClose={() => setQuestionsOpen(false)} authenticated={!!authUser} />}
         {opportunitiesOpen && <OpportunityDialog onClose={() => setOpportunitiesOpen(false)} authenticated={!!authUser} />}
