@@ -287,3 +287,12 @@
 .community-post-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
 .community-post-actions button { display:flex; align-items:center; gap:5px; border:0; background:transparent; color:var(--primary,#376fbe); font-size:11px; cursor:pointer; }
 @media(max-width:560px) { .community-toolbar { flex-wrap:wrap; } .community-toolbar select { flex-basis:100%; } }
+
+.admin-report-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:12px 0; }
+.admin-report-toolbar p { margin:0; }
+.admin-report { display:grid; gap:12px; padding:15px; border:1px solid var(--line,#e7eaf0); border-radius:12px; margin:10px 0; }
+.admin-report h3 { margin:6px 0; font-size:14px; }
+.admin-report p { margin:5px 0; color:var(--muted,#667085); font-size:12px; line-height:1.5; }
+.admin-report small { color:var(--muted,#667085); font-size:10px; }
+.admin-report-actions { display:flex; flex-wrap:wrap; gap:7px; }
+.admin-report-actions .secondary-action { padding:7px 9px; font-size:10px; }
