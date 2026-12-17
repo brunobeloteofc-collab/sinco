@@ -1,5 +1,6 @@
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/$/, '')
 export type SinCoUser = { id: string; email: string; displayName: string; createdAt: string }
+export type Opportunity = { id: string; status: string; positionTitle: string; institution: string; state: string | null; municipality: string | null; educationLevel: string | null; applicationsEndAt: string | null; verifiedAt: string | null; noticeUrl: string | null; sourceUrl: string | null }
 
 export type SinCoProfile = SinCoUser & { profileData: { education?: string; interests?: string; region?: string } }
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -37,7 +38,7 @@ export const sincoApi = {
   exportAccountData: () => request<Record<string, unknown>>('/account/export'),
   requestAccountDeletion: () => request<{ request: { id: string; status: string; requestedAt: string } }>('/account/deletion-request', { method: 'POST', body: JSON.stringify({ confirm: true }) }),
   subjects: () => request<{ subjects: Array<{ id: string; name: string; category: string | null }> }>('/subjects'),
-  opportunities: (filters: { status?: string; state?: string; q?: string } = {}) => { const params = new URLSearchParams(); Object.entries(filters).forEach(([key,value]) => { if (value) params.set(key,value) }); return request<{ opportunities: Array<Record<string, unknown>> }>(`/opportunities?${params.toString()}`) },
+  opportunities: (filters: { status?: string; state?: string; q?: string } = {}) => { const params = new URLSearchParams(); Object.entries(filters).forEach(([key,value]) => { if (value) params.set(key,value) }); return request<{ opportunities: Opportunity[] }>(`/opportunities?${params.toString()}`) },
   opportunity: (id: string) => request<{ opportunity: Record<string, unknown> }>(`/opportunities/${id}`),
   favoriteOpportunities: () => request<{ favorites: Array<Record<string, unknown>> }>('/opportunities/favorites'),
   addOpportunityFavorite: (id: string) => request<void>(`/opportunities/${id}/favorite`, { method: 'POST' }),
@@ -70,6 +71,7 @@ export const sincoApi = {
   performance: () => request<{ totals: { totalMinutes: number; totalSessions: number; totalQuestions: number; correctQuestions: number; diaryEntries: number }; daily: Array<{ day: string; minutes: number }>; subjects: Array<{ subject: string; minutes: number }>; questionSubjects: Array<{ subject: string; questions: number; correct: number }>; recent: Array<{ title: string; durationMinutes: number; studiedAt: string }> }>('/performance'),
   dashboardSummary: () => request<{ summary: { minutesThisWeek: number; questionsThisWeek: number; correctThisWeek: number; diaryEntries: number; studyDaysThisWeek: number; achievementsEarned: number } }>('/dashboard/summary'),
   studyPlans: () => request<{ plans: Array<Record<string, unknown>> }>('/study/plans'),
+  studyPlanProgress: (planId: string) => request<{ progress: { minutesThisWeek: number; sessionsThisWeek: number } }>(`/study/plans/${planId}/progress`),
   createStudyPlan: (data: { title: string; targetExam?: string; targetDate?: string; weeklyMinutes?: number }) => request<{ plan: Record<string, unknown> }>('/study/plans', { method: 'POST', body: JSON.stringify(data) }),
   deleteStudyPlan: (planId: string) => request<void>(`/study/plans/${planId}`,{method:'DELETE'}),
   studyPlanItems: (planId: string) => request<{ items: Array<Record<string, unknown>> }>(`/study/plans/${planId}/items`),
