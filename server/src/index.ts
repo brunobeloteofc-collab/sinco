@@ -202,6 +202,47 @@ app.get('/api/opportunities/:id', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/opportunities/favorites', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const result = await db.query(
+      `SELECT o.id,o.institution,o.position_title AS "positionTitle",o.status,o.source_url AS "sourceUrl",
+        o.applications_end_at AS "applicationsEndAt",f.created_at AS "savedAt"
+       FROM opportunity_favorites f JOIN opportunities o ON o.id=f.opportunity_id
+       WHERE f.user_id=$1 ORDER BY f.created_at DESC`,
+      [userId],
+    )
+    return res.json({ favorites: result.rows })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/opportunities/:id/favorite', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const parsed = z.string().uuid().safeParse(req.params.id)
+    if (!parsed.success) return res.status(400).json({ error: 'Identificador inválido.' })
+    const result = await db.query('INSERT INTO opportunity_favorites(user_id,opportunity_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING opportunity_id', [userId,parsed.data])
+    if (!result.rowCount) {
+      const exists = await db.query('SELECT 1 FROM opportunities WHERE id=$1', [parsed.data])
+      if (!exists.rowCount) return res.status(404).json({ error: 'Oportunidade não encontrada.' })
+    }
+    return res.status(204).end()
+  } catch (error) { next(error) }
+})
+
+app.delete('/api/opportunities/:id/favorite', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    const parsed = z.string().uuid().safeParse(req.params.id)
+    if (!parsed.success) return res.status(400).json({ error: 'Identificador inválido.' })
+    await db.query('DELETE FROM opportunity_favorites WHERE user_id=$1 AND opportunity_id=$2', [userId,parsed.data])
+    return res.status(204).end()
+  } catch (error) { next(error) }
+})
+
 app.get('/api/dashboard/summary', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
