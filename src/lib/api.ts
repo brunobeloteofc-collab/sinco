@@ -20,6 +20,7 @@ export const sincoApi = {
   login: (data: { email: string; password: string }) =>
     request<{ user: SinCoUser }>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
   me: () => request<{ user: SinCoUser }>('/auth/me'),
+  assistantChat: (messages: Array<{ role: 'user'|'assistant'; content: string }>) => request<{ answer: string; model: string }>('/assistant/chat', { method: 'POST', body: JSON.stringify({ messages }) }),
   accountSessions: () => request<{ sessions: Array<{ id: string; createdAt: string; expiresAt: string; lastSeenAt: string | null; userAgent: string | null; current: boolean }> }>('/account/sessions'),
   revokeSession: (sessionId: string) => request<void>(`/account/sessions/${sessionId}`, { method: 'DELETE' }),
   getProfile: () => request<{ profile: SinCoProfile }>('/account/profile'),
