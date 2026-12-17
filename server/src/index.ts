@@ -108,7 +108,7 @@ app.get('/api/account/profile', async (req, res, next) => {
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
     const result = await db.query(
-      'SELECT id,email,display_name AS "displayName",created_at AS "createdAt" FROM users WHERE id=$1',
+      'SELECT id,email,display_name AS "displayName",profile_data AS "profileData",created_at AS "createdAt" FROM users WHERE id=$1',
       [userId],
     )
     return res.json({ profile: result.rows[0] })
@@ -119,11 +119,11 @@ app.patch('/api/account/profile', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
     if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
-    const parsed = z.object({ displayName: z.string().trim().min(2).max(80) }).strict().safeParse(req.body)
+    const parsed = z.object({ displayName: z.string().trim().min(2).max(80).optional(), education: z.string().max(120).optional(), interests: z.string().max(500).optional(), region: z.string().max(120).optional() }).strict().refine(value => Object.keys(value).length > 0).safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Nome de exibição inválido.' })
     const result = await db.query(
-      'UPDATE users SET display_name=$1,updated_at=NOW() WHERE id=$2 RETURNING id,email,display_name AS "displayName",created_at AS "createdAt"',
-      [parsed.data.displayName, userId],
+      'UPDATE users SET display_name=COALESCE($1,display_name),profile_data=profile_data || $2::jsonb,updated_at=NOW() WHERE id=$3 RETURNING id,email,display_name AS "displayName",profile_data AS "profileData",created_at AS "createdAt"',
+      [parsed.data.displayName ?? null, JSON.stringify({ education: parsed.data.education, interests: parsed.data.interests, region: parsed.data.region }), userId],
     )
     return res.json({ profile: result.rows[0] })
   } catch (error) { next(error) }
