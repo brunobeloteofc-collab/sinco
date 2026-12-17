@@ -424,6 +424,99 @@ app.delete('/api/opportunities/:id/favorite', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/gamification/summary', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para consultar suas conquistas.' })
+    await db.query('INSERT INTO sincoin_wallets(user_id,balance) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING',[userId])
+    const [wallet,achievements,ledger] = await Promise.all([
+      db.query('SELECT balance FROM sincoin_wallets WHERE user_id=$1',[userId]),
+      db.query('SELECT a.achievement_key AS "achievementKey",a.title,a.description,a.icon_key AS "iconKey",ua.earned_at AS "earnedAt" FROM user_achievements ua JOIN achievements a ON a.id=ua.achievement_id WHERE ua.user_id=$1 ORDER BY ua.earned_at DESC',[userId]),
+      db.query('SELECT amount,reason,created_at AS "createdAt" FROM sincoin_ledger WHERE user_id=$1 ORDER BY created_at DESC LIMIT 30',[userId]),
+    ])
+    return res.json({ balance: wallet.rows[0]?.balance ?? 0, achievements: achievements.rows, ledger: ledger.rows })
+  } catch (error) { next(error) }
+})
+
+app.get('/api/alex/profile', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para personalizar o Alex.' })
+    await db.query('INSERT INTO alex_profiles(user_id) VALUES($1) ON CONFLICT(user_id) DO NOTHING',[userId])
+    const result = await db.query('SELECT appearance,equipped_items AS "equippedItems",updated_at AS "updatedAt" FROM alex_profiles WHERE user_id=$1',[userId])
+    return res.json({ profile: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.patch('/api/alex/profile', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para personalizar o Alex.' })
+    const parsed = z.object({
+      appearance: z.record(z.string(),z.unknown()).optional(),
+      equippedItems: z.array(z.string().uuid()).max(20).optional(),
+    }).strict().refine(value=>Object.keys(value).length>0).safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Personalização inválida.' })
+    if (parsed.data.equippedItems?.length) {
+      const owned = await db.query('SELECT item_id FROM user_cosmetics WHERE user_id=$1 AND item_id=ANY($2::uuid[])',[userId,parsed.data.equippedItems])
+      if (owned.rowCount !== new Set(parsed.data.equippedItems).size) return res.status(403).json({ error: 'Você só pode equipar itens desbloqueados.' })
+    }
+    await db.query('INSERT INTO alex_profiles(user_id) VALUES($1) ON CONFLICT(user_id) DO NOTHING',[userId])
+    const result = await db.query(
+      `UPDATE alex_profiles SET appearance=COALESCE($1::jsonb,appearance),equipped_items=COALESCE($2::jsonb,equipped_items),updated_at=NOW()
+       WHERE user_id=$3 RETURNING appearance,equipped_items AS "equippedItems",updated_at AS "updatedAt"`,
+      [parsed.data.appearance?JSON.stringify(parsed.data.appearance):null,parsed.data.equippedItems?JSON.stringify(parsed.data.equippedItems):null,userId],
+    )
+    return res.json({ profile: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.get('/api/alex/store', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para acessar o inventário.' })
+    const result = await db.query(
+      `SELECT item.id,item.item_key AS "itemKey",item.name,item.description,item.category,item.unlock_cost AS "unlockCost",
+        (owned.item_id IS NOT NULL) AS unlocked
+       FROM cosmetic_items item LEFT JOIN user_cosmetics owned ON owned.item_id=item.id AND owned.user_id=$1
+       WHERE item.active=TRUE ORDER BY item.unlock_cost,item.name`,
+      [userId],
+    )
+    return res.json({ items: result.rows })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/alex/store/:itemId/unlock', async (req, res, next) => {
+  const client = await db.connect()
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) { client.release(); return res.status(401).json({ error: 'Faça login para desbloquear itens.' }) }
+    const id = z.string().uuid().safeParse(req.params.itemId)
+    if (!id.success) { client.release(); return res.status(400).json({ error: 'Item inválido.' }) }
+    await client.query('BEGIN')
+    const item = await client.query('SELECT id,name,unlock_cost FROM cosmetic_items WHERE id=$1 AND active=TRUE FOR UPDATE',[id.data])
+    if (!item.rowCount) { await client.query('ROLLBACK'); client.release(); return res.status(404).json({ error: 'Item não encontrado.' }) }
+    const existing = await client.query('SELECT 1 FROM user_cosmetics WHERE user_id=$1 AND item_id=$2',[userId,id.data])
+    if (existing.rowCount) { await client.query('ROLLBACK'); client.release(); return res.status(409).json({ error: 'Este item já está no seu inventário.' }) }
+    await client.query('INSERT INTO sincoin_wallets(user_id,balance) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING',[userId])
+    const wallet = await client.query('SELECT balance FROM sincoin_wallets WHERE user_id=$1 FOR UPDATE',[userId])
+    const cost = Number(item.rows[0].unlock_cost)
+    if (Number(wallet.rows[0].balance) < cost) { await client.query('ROLLBACK'); client.release(); return res.status(400).json({ error: 'Saldo insuficiente de SinCoins.' }) }
+    await client.query('INSERT INTO user_cosmetics(user_id,item_id) VALUES($1,$2)',[userId,id.data])
+    if (cost > 0) {
+      await client.query('UPDATE sincoin_wallets SET balance=balance-$2,updated_at=NOW() WHERE user_id=$1',[userId,cost])
+      await client.query('INSERT INTO sincoin_ledger(user_id,amount,reason,reference_id) VALUES($1,$2,\'cosmetic.purchase\',$3)',[userId,-cost,id.data])
+    }
+    await client.query('INSERT INTO alex_profiles(user_id) VALUES($1) ON CONFLICT(user_id) DO NOTHING',[userId])
+    await client.query("INSERT INTO user_notifications(user_id,category,title,body) VALUES($1,'alex','Novo item desbloqueado',$2)",[userId,item.rows[0].name+' foi adicionado ao seu inventário.'])
+    await client.query('COMMIT')
+    return res.status(201).json({ unlocked: true, item: item.rows[0].name, balance: Number(wallet.rows[0].balance)-cost })
+  } catch (error) {
+    await client.query('ROLLBACK').catch(()=>{})
+    next(error)
+  } finally { client.release() }
+})
+
 app.get('/api/notifications', async (req, res, next) => {
   try {
     const userId = await resolveUserId(req.cookies[cookieName])
