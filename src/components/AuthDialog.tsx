@@ -1,0 +1,38 @@
+import { useState, type FormEvent } from 'react'
+import { X } from 'lucide-react'
+import { sincoApi, type SinCoUser } from '../lib/api'
+
+type Props = { onClose: () => void; onAuthenticated: (user: SinCoUser) => void }
+export default function AuthDialog({ onClose, onAuthenticated }: Props) {
+  const [mode, setMode] = useState<'login'|'register'>('login')
+  const [form, setForm] = useState({ email: '', password: '', displayName: '', acceptedTerms: false })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true); setError('')
+    try {
+      const result = mode === 'register'
+        ? await sincoApi.register({ email: form.email, password: form.password, displayName: form.displayName, acceptedTerms: true })
+        : await sincoApi.login({ email: form.email, password: form.password })
+      onAuthenticated(result.user)
+      onClose()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível autenticar.')
+    } finally { setBusy(false) }
+  }
+  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
+    <section className="preferences-modal account-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <div className="modal-head"><div><span className="eyebrow">ACESSO SINCO</span><h2 id="auth-title">{mode === 'login' ? 'Entrar na conta' : 'Criar minha conta'}</h2></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><X size={19}/></button></div>
+      <form className="account-form" onSubmit={submit}>
+        {mode === 'register' && <label>Nome de exibição<input required minLength={2} maxLength={80} value={form.displayName} onChange={e => setForm(p => ({...p, displayName:e.target.value}))}/></label>}
+        <label>E-mail<input required type="email" maxLength={254} autoComplete="email" value={form.email} onChange={e => setForm(p => ({...p,email:e.target.value}))}/></label>
+        <label>Senha<input required type="password" minLength={12} maxLength={128} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={form.password} onChange={e => setForm(p => ({...p,password:e.target.value}))}/><small>Mínimo de 12 caracteres.</small></label>
+        {mode === 'register' && <label className="privacy-toggle"><span><strong>Li e aceito os termos de uso e a política de privacidade.</strong></span><input required type="checkbox" checked={form.acceptedTerms} onChange={e => setForm(p => ({...p,acceptedTerms:e.target.checked}))}/></label>}
+        {error && <p role="alert" className="auth-error">{error}</p>}
+        <div className="modal-actions"><button className="primary-action" type="submit" disabled={busy}>{busy ? 'Aguarde...' : mode === 'login' ? 'Entrar' : 'Criar conta'}</button></div>
+      </form>
+      <button className="text-button" onClick={() => {setMode(mode === 'login' ? 'register' : 'login');setError('')}}>{mode === 'login' ? 'Ainda não tem conta? Criar agora' : 'Já tem uma conta? Entrar'}</button>
+    </section>
+  </div>
+}
