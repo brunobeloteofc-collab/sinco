@@ -1134,3 +1134,64 @@ body {
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
+
+/* Final scroll behavior: the document owns page scrolling; the fixed navigation
+   owns its own scroll region. Keep flex children from clipping either region. */
+html {
+  height: auto !important;
+  min-height: 100%;
+  overflow-x: clip !important;
+  overflow-y: scroll !important;
+  scroll-behavior: auto;
+}
+body {
+  position: relative;
+  height: auto !important;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  overscroll-behavior-y: auto;
+}
+#root,
+.app-shell {
+  height: auto !important;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: visible !important;
+}
+.main-area {
+  height: auto !important;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: visible !important;
+}
+.sidebar {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+  min-height: 0;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+.sidebar nav,
+.sidebar-bottom {
+  flex: 0 0 auto;
+}
+@media (max-width: 760px) {
+  html, body, #root, .app-shell, .main-area {
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+  }
+  .sidebar {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+  }
+}
