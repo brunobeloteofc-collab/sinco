@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 
-const secret = process.env.SESSION_SECRET
-if (!secret || secret.length < 32) throw new Error('SESSION_SECRET deve conter ao menos 32 caracteres.')
+const secret = process.env.SESSION_SECRET || ''
+if (secret.length < 32) throw new Error('SESSION_SECRET deve conter ao menos 32 caracteres.')
 
 export type AccountTokenPurpose = 'verify_email' | 'password_reset'
 
