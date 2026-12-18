@@ -256,8 +256,8 @@ app.post('/api/auth/register', authLimiter, async (req, res, next) => {
         await client.query('UPDATE beta_invites SET redeemed_at=NOW() WHERE id=$1', [invite.rows[0].id])
       }
       const created = await client.query(
-        'INSERT INTO users (email, password_hash, display_name, email_verified_at) VALUES ($1,$2,$3,CASE WHEN $4 THEN NOW() ELSE NULL END) RETURNING id,email,display_name AS "displayName",created_at AS "createdAt"',
-        [email, passwordHash, displayName, !requiresVerification],
+        'INSERT INTO users (email, password_hash, display_name, email_verified_at, email_verification_required) VALUES ($1,$2,$3,CASE WHEN $4 THEN NOW() ELSE NULL END,$5) RETURNING id,email,display_name AS "displayName",created_at AS "createdAt"',
+        [email, passwordHash, displayName, !requiresVerification, requiresVerification],
       )
       createdUser = created.rows[0]
       if (requiresVerification) {
@@ -428,7 +428,7 @@ app.post('/api/auth/verify-email', verificationLimiter, async (req, res, next) =
         return res.status(400).json({ error: 'O link de confirmação é inválido, expirou ou já foi utilizado.' })
       }
       user = found.rows[0]
-      await client.query('UPDATE users SET email_verified_at=COALESCE(email_verified_at,NOW()),updated_at=NOW() WHERE id=$1', [user.user_id])
+      await client.query('UPDATE users SET email_verified_at=COALESCE(email_verified_at,NOW()),email_verification_required=FALSE,updated_at=NOW() WHERE id=$1', [user.user_id])
       await client.query('UPDATE account_action_tokens SET consumed_at=NOW() WHERE id=$1', [user.id])
       await client.query('INSERT INTO sessions(user_id,token_hash,expires_at,user_agent) VALUES($1,$2,$3,$4)', [user.user_id,hashSessionToken(sessionToken),expires,req.get('user-agent') || null])
       await client.query("INSERT INTO audit_events(user_id,event_type) VALUES($1,'auth.email_verified')", [user.user_id])
@@ -511,10 +511,10 @@ app.post('/api/auth/login', authLimiter, async (req, res, next) => {
     const parsed = credentials.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'E-mail ou senha inválidos.' })
     const { email, password } = parsed.data
-    const result = await db.query('SELECT id,email,password_hash,display_name AS "displayName",created_at AS "createdAt",email_verified_at FROM users WHERE email=$1 AND deleted_at IS NULL', [email])
+    const result = await db.query('SELECT id,email,password_hash,display_name AS "displayName",created_at AS "createdAt",email_verified_at,email_verification_required FROM users WHERE email=$1 AND deleted_at IS NULL', [email])
     const user = result.rows[0]
     if (!user || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ error: 'E-mail ou senha inválidos.' })
-    if (production && !user.email_verified_at) return res.status(403).json({ error: 'Confirme seu endereço de e-mail antes de entrar. Você pode solicitar um novo link de confirmação.' })
+    if (production && user.email_verification_required && !user.email_verified_at) return res.status(403).json({ error: 'Confirme seu endereço de e-mail antes de entrar. Você pode solicitar um novo link de confirmação.' })
     const token = createSessionToken()
     const expires = sessionExpiry(days)
     await db.query('INSERT INTO sessions (user_id,token_hash,expires_at,user_agent) VALUES ($1,$2,$3,$4)', [user.id, hashSessionToken(token), expires, req.get('user-agent') || null])
