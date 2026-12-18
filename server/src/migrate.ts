@@ -9,7 +9,7 @@ async function migrate() {
   if (!schema) throw new Error('SINCO_DB_SCHEMA inválido.')
 
   const directory = join(process.cwd(), 'server', 'migrations')
-  const files = (await readdir(directory)).filter(file => /^\d+_.*\.sql$/.test(file)).sort()
+  const files = (await readdir(directory)).filter(isMigrationFile).sort()
   const client = await db.connect()
   let lockAcquired = false
 
