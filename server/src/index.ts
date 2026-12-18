@@ -57,7 +57,7 @@ app.get('/api/config', async (_req, res) => {
   let bootstrapAvailable = false
   if (adminBootstrapEnabled) {
     try {
-      const existingAdmin = await db.query(\"SELECT 1 FROM user_admin_roles uar JOIN admin_roles ar ON ar.id=uar.role_id WHERE ar.role_key='super_admin' LIMIT 1\")
+      const existingAdmin = await db.query("SELECT 1 FROM user_admin_roles uar JOIN admin_roles ar ON ar.id=uar.role_id WHERE ar.role_key='super_admin' LIMIT 1")
       bootstrapAvailable = !existingAdmin.rowCount
     } catch { bootstrapAvailable = false }
   }
