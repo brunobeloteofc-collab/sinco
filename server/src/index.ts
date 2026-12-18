@@ -425,9 +425,10 @@ app.post('/api/auth/login', authLimiter, async (req, res, next) => {
     const parsed = credentials.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'E-mail ou senha inválidos.' })
     const { email, password } = parsed.data
-    const result = await db.query('SELECT id,email,password_hash,display_name AS "displayName",created_at AS "createdAt" FROM users WHERE email=$1 AND deleted_at IS NULL', [email])
+    const result = await db.query('SELECT id,email,password_hash,display_name AS "displayName",created_at AS "createdAt",email_verified_at FROM users WHERE email=$1 AND deleted_at IS NULL', [email])
     const user = result.rows[0]
     if (!user || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ error: 'E-mail ou senha inválidos.' })
+    if (production && !user.email_verified_at) return res.status(403).json({ error: 'Confirme seu endereço de e-mail antes de entrar. Você pode solicitar um novo link de confirmação.' })
     const token = createSessionToken()
     const expires = sessionExpiry(days)
     await db.query('INSERT INTO sessions (user_id,token_hash,expires_at,user_agent) VALUES ($1,$2,$3,$4)', [user.id, hashSessionToken(token), expires, req.get('user-agent') || null])
