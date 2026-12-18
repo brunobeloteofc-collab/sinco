@@ -35,3 +35,8 @@ O workflow `.github/workflows/android.yml` compila um APK debug em pushes releva
 
 ## Limites atuais
 O app está em fase inicial de empacotamento. O workflow gera um APK de depuração, não uma versão pronta para usuários finais. A API continua hospedada no Render e depende da disponibilidade do serviço e do banco Neon. O registro público permanece desativado no ambiente de produção.
+
+
+## Identidade nativa do Android
+
+O fluxo de compilação copia os recursos adaptativos de ícone do Alex/owl para o projeto Android gerado pelo Capacitor. Os ícones adaptativos usam fundo azul-marinho institucional e arte vetorial dourada e off-white. A alteração é aplicada durante cada build automatizado; a compatibilidade visual deve ser conferida em diferentes launchers e versões do Android antes da distribuição.
