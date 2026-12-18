@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 460" role="img" aria-labelledby="title desc">
+<title id="title">Alex, mascote do SinCo</title><desc id="desc">Coruja sábia e acolhedora, com óculos redondos dourados, plumagem azul-marinho e creme e um pequeno livro.</desc>
+<defs>
+ <linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#294c78"/><stop offset="1" stop-color="#101f3a"/></linearGradient>
+ <linearGradient id="feather" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#f8f4e9"/><stop offset="1" stop-color="#d9d2c2"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4d991"/><stop offset="1" stop-color="#b98b3e"/></linearGradient>
+ <radialGradient id="eye"><stop stop-color="#fff"/><stop offset="1" stop-color="#dce6f1"/></radialGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<ellipse cx="211" cy="424" rx="126" ry="18" fill="#07162b" opacity=".18" filter="url(#shadow)"/>
+<!-- ear tufts and silhouette -->
+<path d="M83 171 51 65l103 63Q210 91 266 128L369 65l-31 113" fill="url(#body)" stroke="#0d1a31" stroke-width="7" stroke-linejoin="round"/>
+<path d="M94 145 73 91l62 39M326 145l21-54-62 39" fill="none" stroke="#d5b56f" stroke-width="9" stroke-linecap="round"/>
+<path d="M80 186Q78 132 132 119Q210 83 288 119Q342 132 340 186L355 310Q348 394 210 411Q72 394 65 310Z" fill="url(#body)" stroke="#0c1a30" stroke-width="8"/>
+<!-- wings -->
+<path d="M82 235Q35 270 58 345Q76 389 133 370L151 278Z" fill="#1b3558" stroke="#0c1a30" stroke-width="6"/>
+<path d="M338 235Q385 270 362 345Q344 389 287 370L269 278Z" fill="#1b3558" stroke="#0c1a30" stroke-width="6"/>
+<path d="M79 300q28 17 48 2M78 326q29 17 54 2M341 300q-28 17-48 2M342 326q-29 17-54 2" fill="none" stroke="#52739a" stroke-width="6" stroke-linecap="round"/>
+<!-- face and chest -->
+<path d="M104 183Q109 133 166 143Q190 146 210 173Q230 146 254 143Q311 133 316 183Q328 260 275 291Q243 309 210 302Q177 309 145 291Q92 260 104 183Z" fill="url(#feather)"/>
+<path d="M123 290Q210 324 297 290L318 369Q267 405 210 405Q153 405 102 369Z" fill="#f2ecdc" opacity=".96"/>
+<!-- brow feathers -->
+<path d="M118 177q40-36 79 0M223 177q39-36 79 0" fill="none" stroke="#c7bda9" stroke-width="8" stroke-linecap="round"/>
+<!-- eyes -->
+<ellipse cx="164" cy="209" rx="42" ry="46" fill="url(#eye)"/><ellipse cx="256" cy="209" rx="42" ry="46" fill="url(#eye)"/>
+<ellipse cx="169" cy="211" rx="18" ry="23" fill="#142944"/><ellipse cx="251" cy="211" rx="18" ry="23" fill="#142944"/>
+<circle cx="176" cy="201" r="7" fill="#fff"/><circle cx="258" cy="201" r="7" fill="#fff"/>
+<!-- signature glasses -->
+<g fill="none" stroke="url(#gold)" stroke-width="7"><circle cx="164" cy="209" r="48"/><circle cx="256" cy="209" r="48"/><path d="M212 205q-4-7-8 0M116 197 99 190M304 197l17-7" stroke-linecap="round"/></g>
+<!-- beak -->
+<path d="m210 231-19 26q19 22 38 0Z" fill="#c18d43" stroke="#a67532" stroke-width="3" stroke-linejoin="round"/>
+<!-- bow tie -->
+<path d="M181 315 210 330 239 315 234 347 210 358 186 347Z" fill="url(#gold)" stroke="#a87c38" stroke-width="3"/>
+<circle cx="210" cy="337" r="8" fill="#f7e5b7"/>
+<!-- book held in front -->
+<g transform="translate(115 354)"><path d="M0 10Q45-4 91 14v62Q45 57 0 75Z" fill="#f8f3e8" stroke="#c49a50" stroke-width="5"/><path d="M91 14q45-18 91-4v65q-46-18-91-3Z" fill="#fffaf0" stroke="#c49a50" stroke-width="5"/><path d="M91 14v62" stroke="#c49a50" stroke-width="4"/><path d="M18 28q28-8 55 1M18 42q28-8 55 1M109 28q28-8 55 1M109 42q28-8 55 1" stroke="#b7c4d4" stroke-width="4" stroke-linecap="round"/></g>
+<!-- feet -->
+<path d="m163 410-8 17m8-17 8 17m81-17 8 17m-8-17-8 17" stroke="#c18d43" stroke-width="8" stroke-linecap="round"/>
+<!-- sparkle -->
+<path d="m352 116 7 19 19 7-19 7-7 19-7-19-19-7 19-7Z" fill="url(#gold)"/>
+<circle cx="65" cy="203" r="7" fill="#d9bb77"/><circle cx="357" cy="239" r="5" fill="#d9bb77"/>
+</svg>
