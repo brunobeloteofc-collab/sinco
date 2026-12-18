@@ -21,7 +21,7 @@ const LibraryDialog = lazy(() => import('./components/LibraryDialog'))
 const EdictReaderDialog = lazy(() => import('./components/EdictReaderDialog'))
 import {
   LayoutDashboard, Search, BookOpen, GraduationCap, Library, Users,
-  ChartNoAxesCombined, MessageCircle, Bell, CalendarDays, ChevronDown,
+  ChartNoAxesCombined, MessageCircle, Bell, CalendarDays, ChevronDown, WifiOff,
   Menu, X, ArrowUpRight, Clock3, Target, Flame, Sparkles, Settings,
   FileText, Bookmark, ClipboardList, Brain, Trophy, Bot, ShieldCheck,
   Plus, SlidersHorizontal, BookMarked, CircleHelp, CalendarCheck,
@@ -154,6 +154,7 @@ export default function App() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [notice, setNotice] = useState(false)
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine)
   const [query, setQuery] = useState('')
   const [selectedAction, setSelectedAction] = useState('')
   const [customizeOpen, setCustomizeOpen] = useState(false)
@@ -202,6 +203,15 @@ export default function App() {
     catch { return defaults }
   })
   useEffect(() => { sincoApi.publicConfig().then(config => setPlusLaunchDate(config.sincoPlusLaunchDate)).catch(() => setPlusLaunchDate(null)) }, [])
+  useEffect(() => {
+    const updateConnection = () => setIsOnline(navigator.onLine)
+    window.addEventListener('online', updateConnection)
+    window.addEventListener('offline', updateConnection)
+    return () => {
+      window.removeEventListener('online', updateConnection)
+      window.removeEventListener('offline', updateConnection)
+    }
+  }, [])
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     let mounted = true
@@ -307,6 +317,7 @@ export default function App() {
     {mobileOpen && <button className="scrim" onClick={() => setMobileOpen(false)} aria-label="Fechar navegação"/>}
     <main className="main-area">
       <header className="topbar"><div className="top-left"><button className="icon-btn mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Abrir menu"><Menu size={21}/></button><div className="breadcrumb">SinCo <span>/</span> <strong>{active}</strong></div></div><div className="top-actions"><div className="search-box"><Search size={16}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder={currentModule ? 'Buscar nesta área...' : 'Buscar no SinCo...'} aria-label="Buscar"/></div><button className="icon-btn notification" onClick={() => setNotificationOpen(true)} aria-label="Notificações"><Bell size={19}/>{unreadCount>0 && <span className="notification-count">{unreadCount>9? "9+" : unreadCount}</span>}</button><button className="top-avatar profile-trigger" onClick={() => { setAccountTab('profile'); setAccountOpen(true) }} aria-label="Abrir meu perfil">{(profile.displayName.trim()[0] || 'S').toUpperCase()}</button></div></header>
+      {!isOnline && <div className="connection-banner" role="status" aria-live="polite"><WifiOff size={17}/><div><strong>Você está sem conexão com a internet.</strong><span>Recursos que dependem do servidor podem ficar indisponíveis. Verifique sua conexão para continuar sincronizando.</span></div></div>}
       <div className="content">
         {active === 'Início' ? <>
           <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> SUA JORNADA COMEÇA AQUI</div><h1>Seu próximo passo começa <em>agora.</em></h1><p className="welcome-sub">Um plano consistente transforma objetivos em conquistas.</p></div><button className="daily-button" onClick={() => navigate('Preparação')}><CalendarDays size={17}/> Meu plano de hoje</button></div>
