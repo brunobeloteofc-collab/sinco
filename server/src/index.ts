@@ -242,8 +242,8 @@ app.post('/api/auth/register', authLimiter, async (req, res, next) => {
         await client.query('UPDATE beta_invites SET redeemed_at=NOW() WHERE id=$1', [invite.rows[0].id])
       }
       const created = await client.query(
-        'INSERT INTO users (email, password_hash, display_name) VALUES ($1,$2,$3) RETURNING id,email,display_name AS "displayName",created_at AS "createdAt"',
-        [email, passwordHash, displayName],
+        'INSERT INTO users (email, password_hash, display_name, email_verified_at) VALUES ($1,$2,$3,CASE WHEN $4 THEN NOW() ELSE NULL END) RETURNING id,email,display_name AS "displayName",created_at AS "createdAt"',
+        [email, passwordHash, displayName, !publicRegistrationEnabled],
       )
       await client.query('INSERT INTO sessions (user_id,token_hash,expires_at,user_agent) VALUES ($1,$2,$3,$4)', [created.rows[0].id, hashSessionToken(token), expires, req.get('user-agent') || null])
       await client.query("INSERT INTO user_consents(user_id,consent_type,granted,policy_version) VALUES ($1,'terms',TRUE,'draft-1'),($1,'privacy',TRUE,'draft-1')", [created.rows[0].id])
