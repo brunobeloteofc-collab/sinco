@@ -51,10 +51,16 @@ jobs:
         run: |
           mkdir -p android/app/src/main/java/com/sinco/concurseiro
           cp native/android/MainActivity.java android/app/src/main/java/com/sinco/concurseiro/MainActivity.java
-      - name: Apply SinCo launcher icon resources
+      - name: Apply SinCo launcher icon and Alex splash resources
         run: |
           mkdir -p android/app/src/main/res
           cp -R native/android/res/. android/app/src/main/res/
+          styles_file="android/app/src/main/res/values/styles.xml"
+          if [ ! -f "$styles_file" ]; then
+            echo "Capacitor launch styles file was not generated."
+            exit 1
+          fi
+          sed -i 's|@drawable/splash|@drawable/alex_splash|g' "$styles_file"
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
