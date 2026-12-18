@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="180" viewBox="0 0 620 180">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#203f68"/><stop offset="1" stop-color="#0b172d"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f4d991"/><stop offset="1" stop-color="#b98b3e"/></linearGradient></defs>
+<rect width="620" height="180" rx="28" fill="url(#bg)"/>
+<circle cx="88" cy="90" r="58" fill="#d9b66f" opacity=".16"/>
+<path d="M53 90 43 45l42 24 42-24-10 45q-3 45-32 45T53 90Z" fill="#f4f0e6" stroke="url(#gold)" stroke-width="4"/>
+<circle cx="70" cy="86" r="13" fill="#203f68" stroke="url(#gold)" stroke-width="4"/><circle cx="100" cy="86" r="13" fill="#203f68" stroke="url(#gold)" stroke-width="4"/><path d="m85 88-7 12h14Z" fill="#d4a34e"/>
+<text x="166" y="105" fill="#fffaf0" font-family="Arial,Helvetica,sans-serif" font-size="76" font-weight="700" letter-spacing="-3">SinCo</text>
+<text x="170" y="139" fill="#e7d5a7" font-family="Arial,Helvetica,sans-serif" font-size="18" letter-spacing="2">GESTOR DO CONCURSEIRO</text>
+</svg>
