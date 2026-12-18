@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { App as CapacitorApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
 import { sincoApi, type SinCoUser } from './lib/api'
 
 const AuthDialog = lazy(() => import('./components/AuthDialog'))
@@ -200,6 +202,42 @@ export default function App() {
     catch { return defaults }
   })
   useEffect(() => { sincoApi.publicConfig().then(config => setPlusLaunchDate(config.sincoPlusLaunchDate)).catch(() => setPlusLaunchDate(null)) }, [])
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    let mounted = true
+    let backListener: { remove: () => Promise<void> } | undefined
+    CapacitorApp.addListener('backButton', () => {
+      if (mobileOpen) { setMobileOpen(false); return }
+      if (edictReaderOpen) { setEdictReaderOpen(false); return }
+      if (assistantOpen) { setAssistantOpen(false); return }
+      if (questionsOpen) { setQuestionsOpen(false); return }
+      if (plannerOpen) { setPlannerOpen(false); return }
+      if (opportunitiesOpen) { setOpportunitiesOpen(false); return }
+      if (favoritesOpen) { setFavoritesOpen(false); return }
+      if (notificationOpen) { setNotificationOpen(false); return }
+      if (adminOpen) { setAdminOpen(false); return }
+      if (alexOpen) { setAlexOpen(false); return }
+      if (performanceOpen) { setPerformanceOpen(false); return }
+      if (diaryOpen) { setDiaryOpen(false); return }
+      if (calendarOpen) { setCalendarOpen(false); return }
+      if (libraryOpen) { setLibraryOpen(false); return }
+      if (communityOpen) { setCommunityOpen(false); return }
+      if (learningMode) { setLearningMode(null); return }
+      if (authOpen) { setAuthOpen(false); return }
+      if (accountOpen) { setAccountOpen(false); return }
+      if (customizeOpen) { setCustomizeOpen(false); return }
+      if (notice) { setNotice(false); return }
+      if (active !== 'Início') { navigate('Início'); return }
+      void CapacitorApp.minimizeApp()
+    }).then(listener => {
+      if (mounted) backListener = listener
+      else void listener.remove()
+    }).catch(() => {})
+    return () => {
+      mounted = false
+      if (backListener) void backListener.remove()
+    }
+  }, [active, mobileOpen, edictReaderOpen, assistantOpen, questionsOpen, plannerOpen, opportunitiesOpen, favoritesOpen, notificationOpen, adminOpen, alexOpen, performanceOpen, diaryOpen, calendarOpen, libraryOpen, communityOpen, learningMode, authOpen, accountOpen, customizeOpen, notice])
   useEffect(() => { sincoApi.me().then(({ user }) => { setAuthUser(user); setProfile((p: any) => ({ ...p, displayName: user.displayName, email: user.email })) }).catch(() => setAuthUser(null)) }, [])
   useEffect(() => { if (authUser) sincoApi.dashboardSummary().then(({summary}) => setSummary(summary)).catch(() => setSummary(null)); else setSummary(null) }, [authUser?.id])
   useEffect(() => { sincoApi.opportunities({status:'applications_open'}).then(({opportunities}) => setFeaturedOpportunities(opportunities as unknown as typeof featuredOpportunities)).catch(() => setFeaturedOpportunities([])) }, [])
