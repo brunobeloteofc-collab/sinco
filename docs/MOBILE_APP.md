@@ -39,7 +39,7 @@ O app está em fase inicial de empacotamento. O workflow gera um APK de depuraç
 
 ## Identidade nativa do Android
 
-O fluxo de compilação copia os recursos adaptativos de ícone e a arte vetorial de abertura do Alex para o projeto Android gerado pelo Capacitor. O ícone adaptativo e a tela nativa de abertura usam a mesma identidade: coruja Alex, óculos dourados, gravata-borboleta, fundo azul-marinho e detalhes off-white. A splash screen usa escala CENTER_INSIDE para preservar a mascote sem cortes. A compatibilidade visual deve ser conferida em diferentes launchers e versões do Android antes da distribuição.
+O fluxo de compilação copia os recursos adaptativos de ícone e a arte vetorial de abertura do Alex para o projeto Android gerado pelo Capacitor. O ícone adaptativo usa a coruja Alex com óculos dourados e gravata-borboleta, sobre fundo azul-marinho. Em versões anteriores ao Android 12, a tela de abertura usa `drawable/splash.xml` com escala CENTER_INSIDE. No Android 12 ou superior, o sistema operacional controla a tela inicial e apresenta o ícone adaptativo do aplicativo. A compatibilidade visual deve ser conferida em diferentes launchers e versões do Android antes da distribuição.
 
 
 ## Resiliência de rede
