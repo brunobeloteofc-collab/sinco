@@ -39,7 +39,7 @@ O app está em fase inicial de empacotamento. O workflow gera um APK de depuraç
 
 ## Identidade nativa do Android
 
-O fluxo de compilação copia os recursos adaptativos de ícone do Alex/owl para o projeto Android gerado pelo Capacitor. Os ícones adaptativos usam fundo azul-marinho institucional e arte vetorial dourada e off-white. A alteração é aplicada durante cada build automatizado; a compatibilidade visual deve ser conferida em diferentes launchers e versões do Android antes da distribuição.
+O fluxo de compilação copia os recursos adaptativos de ícone e a arte vetorial de abertura do Alex para o projeto Android gerado pelo Capacitor. O ícone adaptativo e a tela nativa de abertura usam a mesma identidade: coruja Alex, óculos dourados, gravata-borboleta, fundo azul-marinho e detalhes off-white. A splash screen usa escala CENTER_INSIDE para preservar a mascote sem cortes. A compatibilidade visual deve ser conferida em diferentes launchers e versões do Android antes da distribuição.
 
 
 ## Resiliência de rede
