@@ -14,7 +14,7 @@ export default function AuthDialog({ onClose, onAuthenticated }: Props) {
   const [verificationPending, setVerificationPending] = useState(false)
   const canRegister = registrationEnabled || (betaInvitesEnabled && Boolean(betaInviteToken))
   useEffect(() => {
-    if (betaInviteToken || resetToken) {
+    if (betaInviteToken || resetToken || verifyEmailToken) {
       const cleanUrl = new URL(window.location.href)
       cleanUrl.searchParams.delete('beta_invite')
       cleanUrl.searchParams.delete('reset_password')
