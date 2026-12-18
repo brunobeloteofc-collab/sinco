@@ -11,6 +11,8 @@ import bcrypt from 'bcryptjs'
 import type { PoolClient } from 'pg'
 import { db } from './db.js'
 import { createSessionToken, hashSessionToken, sessionExpiry } from './security.js'
+import { createAccountActionToken, hashAccountActionToken } from './account-tokens.js'
+import { sendTransactionalEmail } from './email.js'
 
 const app = express()
 const port = Number(process.env.PORT || 4000)
@@ -19,6 +21,7 @@ const cookieName = process.env.COOKIE_NAME || 'sinco_session'
 const days = Math.min(Math.max(Number(process.env.SESSION_DAYS || 7), 1), 30)
 const production = process.env.NODE_ENV === 'production'
 const publicRegistrationEnabled = !production || process.env.ALLOW_PUBLIC_REGISTRATION === 'true'
+const betaInvitesEnabled = production && process.env.BETA_INVITES_ENABLED === 'true' && process.env.BETA_TERMS_APPROVED === 'true' && process.env.BETA_PRIVACY_APPROVED === 'true' && Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM && process.env.APP_BASE_URL)
 const nativeAppOrigins = ['https://localhost', 'capacitor://localhost']
 const allowedOrigins = new Set([origin, process.env.RENDER_EXTERNAL_URL, ...nativeAppOrigins].filter((value): value is string => Boolean(value)))
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) throw new Error('SESSION_SECRET deve conter ao menos 32 caracteres.')
@@ -48,7 +51,7 @@ function setCookie(res: express.Response, token: string, expires: Date) {
   res.cookie(cookieName, token, { httpOnly: true, secure: production, sameSite: production ? 'none' : 'lax', expires, path: '/' })
 }
 
-app.get('/api/config', (_req, res) => res.json({ registrationEnabled: publicRegistrationEnabled, sincoPlusLaunchDate: process.env.SINCO_PLUS_LAUNCH_DATE || null }))
+app.get('/api/config', (_req, res) => res.json({ registrationEnabled: publicRegistrationEnabled, betaInvitesEnabled, sincoPlusLaunchDate: process.env.SINCO_PLUS_LAUNCH_DATE || null }))
 
 app.get('/api/health', async (_req, res) => {
   try {
@@ -206,23 +209,45 @@ app.get('/api/subjects', async (_req, res, next) => {
 
 app.post('/api/auth/register', authLimiter, async (req, res, next) => {
   try {
-    if (!publicRegistrationEnabled) return res.status(403).json({ error: 'O cadastro público está temporariamente fechado. A abertura ocorrerá após a conclusão das etapas de segurança e privacidade.' })
-    const parsed = credentials.extend({ displayName: z.string().trim().min(2).max(80), acceptedTerms: z.literal(true) }).safeParse(req.body)
+    const parsed = credentials.extend({
+      displayName: z.string().trim().min(2).max(80),
+      acceptedTerms: z.literal(true),
+      betaInviteToken: z.string().min(40).max(100).optional(),
+    }).safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Dados inválidos. A senha deve ter ao menos 12 caracteres e os termos precisam ser aceitos.' })
-    const { email, password, displayName } = parsed.data
+    const { email, password, displayName, betaInviteToken } = parsed.data
+    if (!publicRegistrationEnabled && (!betaInvitesEnabled || !betaInviteToken)) {
+      return res.status(403).json({ error: 'O cadastro está fechado. No momento, o acesso ocorre somente por convite individual do beta.' })
+    }
+    if (betaInviteToken && !betaInvitesEnabled && !publicRegistrationEnabled) {
+      return res.status(403).json({ error: 'O sistema de convites do beta não está habilitado.' })
+    }
     const passwordHash = await bcrypt.hash(password, 12)
     const token = createSessionToken()
     const expires = sessionExpiry(days)
     const client = await db.connect()
     try {
       await client.query('BEGIN')
+      if (!publicRegistrationEnabled) {
+        const invite = await client.query(
+          `SELECT id FROM beta_invites
+           WHERE email=$1 AND token_hash=$2 AND redeemed_at IS NULL AND revoked_at IS NULL AND expires_at>NOW()
+           FOR UPDATE`,
+          [email, hashAccountActionToken(betaInviteToken!)],
+        )
+        if (!invite.rowCount) {
+          await client.query('ROLLBACK')
+          return res.status(403).json({ error: 'Convite inválido, expirado, revogado ou vinculado a outro e-mail.' })
+        }
+        await client.query('UPDATE beta_invites SET redeemed_at=NOW() WHERE id=$1', [invite.rows[0].id])
+      }
       const created = await client.query(
         'INSERT INTO users (email, password_hash, display_name) VALUES ($1,$2,$3) RETURNING id,email,display_name AS "displayName",created_at AS "createdAt"',
         [email, passwordHash, displayName],
       )
       await client.query('INSERT INTO sessions (user_id,token_hash,expires_at,user_agent) VALUES ($1,$2,$3,$4)', [created.rows[0].id, hashSessionToken(token), expires, req.get('user-agent') || null])
       await client.query("INSERT INTO user_consents(user_id,consent_type,granted,policy_version) VALUES ($1,'terms',TRUE,'draft-1'),($1,'privacy',TRUE,'draft-1')", [created.rows[0].id])
-      await client.query("INSERT INTO audit_events(user_id,event_type) VALUES ($1,'account.created')", [created.rows[0].id])
+      await client.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES ($1,'account.created',$2::jsonb)", [created.rows[0].id, JSON.stringify({ access: publicRegistrationEnabled ? 'public' : 'beta_invite' })])
       await client.query('COMMIT')
       setCookie(res, token, expires)
       return res.status(201).json({ user: created.rows[0] })
@@ -295,6 +320,53 @@ async function hasAdminPermission(userId: string, permission: string) {
   )
   return Boolean(result.rowCount)
 }
+
+app.post('/api/admin/beta-invites', authLimiter, async (req, res, next) => {
+  try {
+    if (!betaInvitesEnabled) return res.status(503).json({ error: 'O beta por convite ainda não está habilitado para uso externo.' })
+    const adminId = await resolveUserId(req.cookies[cookieName])
+    if (!adminId || !(await hasAdminPermission(adminId, 'beta.invites.manage'))) return res.status(403).json({ error: 'Acesso administrativo não autorizado.' })
+    const parsed = z.object({ email: z.string().trim().email().max(254).transform(value => value.toLowerCase()) }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Informe um e-mail válido.' })
+    const rawToken = createAccountActionToken()
+    const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    const invite = await db.query(
+      'INSERT INTO beta_invites(email,token_hash,expires_at,created_by) VALUES($1,$2,$3,$4) RETURNING id,email,expires_at AS "expiresAt"',
+      [parsed.data.email, hashAccountActionToken(rawToken), expires, adminId],
+    )
+    const baseUrl = process.env.APP_BASE_URL!.replace(/\/$/, '')
+    const inviteUrl = new URL('/', baseUrl)
+    inviteUrl.searchParams.set('beta_invite', rawToken)
+    try {
+      const delivery = await sendTransactionalEmail({
+        to: parsed.data.email,
+        subject: 'Seu convite para o beta do SinCo',
+        text: `Você recebeu um convite para testar o SinCo. Acesse: ${inviteUrl.toString()}\nEste convite expira em 7 dias e só pode ser usado uma vez.`,
+        html: `<p>Você recebeu um convite individual para participar do beta do <strong>SinCo</strong>.</p><p><a href="${inviteUrl.toString()}">Aceitar convite</a></p><p>O convite expira em 7 dias e só pode ser usado uma vez.</p>`,
+      })
+      await db.query("INSERT INTO email_delivery_events(user_id,event_type,provider,provider_message_id) VALUES($1,'beta_invite_sent','resend',$2)", [adminId, delivery.id])
+      return res.status(201).json({ invite: invite.rows[0] })
+    } catch (emailError) {
+      await db.query('UPDATE beta_invites SET revoked_at=NOW() WHERE id=$1', [invite.rows[0].id])
+      await db.query("INSERT INTO email_delivery_events(user_id,event_type) VALUES($1,'beta_invite_failed')", [adminId]).catch(() => {})
+      throw emailError
+    }
+  } catch (error) { next(error) }
+})
+
+app.delete('/api/admin/beta-invites/:inviteId', async (req, res, next) => {
+  try {
+    const adminId = await resolveUserId(req.cookies[cookieName])
+    if (!adminId || !(await hasAdminPermission(adminId, 'beta.invites.manage'))) return res.status(403).json({ error: 'Acesso administrativo não autorizado.' })
+    const parsed = z.string().uuid().safeParse(req.params.inviteId)
+    if (!parsed.success) return res.status(400).json({ error: 'Convite inválido.' })
+    const result = await db.query(
+      'UPDATE beta_invites SET revoked_at=NOW() WHERE id=$1 AND redeemed_at IS NULL AND revoked_at IS NULL RETURNING id',
+      [parsed.data],
+    )
+    return result.rowCount ? res.status(204).end() : res.status(404).json({ error: 'Convite não encontrado ou já utilizado.' })
+  } catch (error) { next(error) }
+})
 
 async function awardActivityReward(userId: string, reason: string, referenceId: string, amount: number) {
   const client = await db.connect()
