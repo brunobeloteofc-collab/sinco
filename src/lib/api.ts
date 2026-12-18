@@ -53,6 +53,8 @@ export const sincoApi = {
     request<{ user: SinCoUser }>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   login: (data: { email: string; password: string }) =>
     request<{ user: SinCoUser }>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  requestPasswordReset: (email: string) => request<{ message: string }>('/auth/request-password-reset', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (token: string, password: string) => request<{ message: string }>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }),
   me: () => request<{ user: SinCoUser }>('/auth/me'),
   assistantChat: (messages: Array<{ role: 'user'|'assistant'; content: string }>) => request<{ answer: string; model: string }>('/assistant/chat', { method: 'POST', body: JSON.stringify({ messages }) }),
   analyzeEdict: (data:{filename:string;pageCount:number;text:string}) => request<{analysis:string;model:string;pageCount:number;filename:string}>('/assistant/analyze-edital',{method:'POST',body:JSON.stringify(data)}),
