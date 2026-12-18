@@ -8,11 +8,13 @@ Este documento separa a conclusão técnica do beta fechado da autorização par
 - [x] Endpoint de saúde verifica API e conexão PostgreSQL.
 - [x] Migrações executadas automaticamente no início do serviço.
 - [x] Blueprint inicial do Render versionada.
+- [x] Serviço web implantado no Render e deploy mais recente concluído com status `live` (plano Free; pré-visualização, não produção).
+- [x] Banco Neon dedicado ao SinCo conectado; migrações existentes executadas na inicialização.
 - [ ] Blueprint validada no Render e aplicada ao workspace correto.
 - [ ] Serviço web em plano adequado ao tráfego, sem suspensão por inatividade.
 - [ ] PostgreSQL em plano pago persistente, com backups automáticos e retenção confirmada.
 - [ ] Política de recuperação testada com restauração real de backup.
-- [ ] Domínio, HTTPS, DNS e monitoramento configurados.
+- [ ] Domínio próprio, DNS e monitoramento configurados.
 
 ## 2. Segurança e contas
 - [x] Senhas protegidas com bcrypt e sessões por token aleatório armazenado como HMAC.
@@ -31,7 +33,7 @@ Este documento separa a conclusão técnica do beta fechado da autorização par
 - [ ] Validar os textos jurídicos com profissional responsável antes da publicação.
 - [ ] Implementar e testar o fluxo operacional de atendimento e conclusão de pedidos de titulares.
 - [ ] Confirmar contratos, subprocessadores e transferências de dados com fornecedores.
-- [ ] Confirmar consentimento e aviso específico antes do envio de conteúdo à IA.
+- [x] Consentimento explícito e revogável para processamento por IA, verificado pela API antes das rotas de IA; a integração ainda depende de credenciais Cloudflare válidas.
 - [ ] Definir política de retenção e descarte de logs e dados pessoais.
 
 ## 4. Conteúdo e aprendizagem
@@ -45,15 +47,18 @@ Este documento separa a conclusão técnica do beta fechado da autorização par
 - [ ] Não apresentar conteúdo de demonstração como oportunidade real ou questão oficial.
 
 ## 5. IA e editais
-- [ ] Configurar e testar credenciais Cloudflare no ambiente de produção.
+- [ ] Configurar e testar credenciais Cloudflare no ambiente de produção (as variáveis de conta e token ainda não estão configuradas).
 - [ ] Confirmar modelo, limites, custo, retenção e termos do fornecedor.
 - [ ] Testar limites de uso, falhas, timeouts e indisponibilidade do provedor.
 - [ ] Validar análise de edital em PDFs variados e conferir referências de página.
-- [ ] Exibir aviso claro de que respostas de IA precisam ser conferidas em fontes oficiais.
+- [ ] Validar aviso claro de que respostas de IA precisam ser conferidas em fontes oficiais.
 
 ## 6. Testes de lançamento
 - [x] CI: instalação, relatório de advisories, build web, build API e testes de utilitários.
+- [x] Auditoria npm do commit validado sem vulnerabilidades reportadas.
+- [x] Build Android debug gerado pelo GitHub Actions; artefato disponível para testes internos por prazo limitado. Não equivale a teste em aparelho físico nem a release assinada.
 - [ ] Testes ponta a ponta em desktop e celular.
+- [ ] Instalar e validar em aparelhos Android reais.
 - [ ] Testes de acessibilidade, navegação por teclado, leitores de tela e contraste.
 - [ ] Testes de carga e limites de recursos do plano contratado.
 - [ ] Teste de ponta a ponta: cadastro → estudo → questões → diário → calendário → exportação de dados → exclusão.
@@ -62,4 +67,4 @@ Este documento separa a conclusão técnica do beta fechado da autorização par
 - [ ] Aprovação formal para abertura pública.
 
 ## Regra de lançamento
-Não abrir cadastro público nem inserir dados pessoais reais enquanto os itens obrigatórios de infraestrutura, segurança, LGPD, conteúdo e testes não estiverem concluídos. A versão Free do Render serve apenas para pré-visualização: o PostgreSQL Free expira após 30 dias e não possui backups.
+Não abrir cadastro público nem inserir dados pessoais reais enquanto os itens obrigatórios de infraestrutura, segurança, LGPD, conteúdo e testes não estiverem concluídos. A versão Free do Render serve apenas para pré-visualização: o serviço pode suspender por inatividade e o banco Neon Free tem limites de uso e não substitui uma política de backup e recuperação testada.
