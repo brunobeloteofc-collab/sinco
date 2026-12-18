@@ -8,11 +8,16 @@ export default function AuthDialog({ onClose, onAuthenticated }: Props) {
   const [mode, setMode] = useState<Mode>('login')
   const [registrationEnabled, setRegistrationEnabled] = useState(false)
   const [betaInvitesEnabled, setBetaInvitesEnabled] = useState(false)
-  const params = new URLSearchParams(window.location.search)
-  const betaInviteToken = params.get('beta_invite') || undefined
-  const resetToken = params.get('reset_password') || undefined
+  const [betaInviteToken] = useState(() => new URLSearchParams(window.location.search).get('beta_invite') || undefined)
+  const [resetToken] = useState(() => new URLSearchParams(window.location.search).get('reset_password') || undefined)
   const canRegister = registrationEnabled || (betaInvitesEnabled && Boolean(betaInviteToken))
   useEffect(() => {
+    if (betaInviteToken || resetToken) {
+      const cleanUrl = new URL(window.location.href)
+      cleanUrl.searchParams.delete('beta_invite')
+      cleanUrl.searchParams.delete('reset_password')
+      window.history.replaceState({}, '', cleanUrl)
+    }
     let active = true
     sincoApi.publicConfig().then(config => {
       if (!active) return
