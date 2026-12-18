@@ -46,10 +46,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return response.json() as Promise<T>
 }
 export const sincoApi = {
-  publicConfig: () => request<{ registrationEnabled: boolean; sincoPlusLaunchDate: string | null }>('/config'),
+  publicConfig: () => request<{ registrationEnabled: boolean; betaInvitesEnabled: boolean; sincoPlusLaunchDate: string | null }>('/config'),
   aiConsent: () => request<{ granted: boolean }>('/account/consents/ai'),
   setAiConsent: (granted: boolean) => request<{ granted: boolean }>('/account/consents/ai', { method: 'PUT', body: JSON.stringify({ granted }) }),
-  register: (data: { email: string; password: string; displayName: string; acceptedTerms: true }) =>
+  register: (data: { email: string; password: string; displayName: string; acceptedTerms: true; betaInviteToken?: string }) =>
     request<{ user: SinCoUser }>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   login: (data: { email: string; password: string }) =>
     request<{ user: SinCoUser }>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
