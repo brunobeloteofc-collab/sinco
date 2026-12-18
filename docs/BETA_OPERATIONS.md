@@ -11,6 +11,18 @@ Este plano orienta a abertura controlada do beta. **O beta não é sinônimo de 
 
 Não alterar `ALLOW_PUBLIC_REGISTRATION` para `true` como atalho para o beta. O mecanismo de convite precisa ser implementado e testado antes de convidar usuários externos.
 
+## Estado de implementação (18/12/2026)
+
+- [x] Estrutura PostgreSQL para tokens de ação de conta, convites beta e auditoria de entrega de e-mail.
+- [x] Tokens de ação gerados com CSPRNG e armazenados como HMAC, nunca em texto puro.
+- [x] Adaptador transacional de e-mail com Resend, com falha fechada quando não há credenciais.
+- [x] Rota de criação/revogação de convites com verificação de permissão administrativa.
+- [x] Cadastro por convite de uso único, vinculado ao e-mail destinatário e com validade de sete dias.
+- [x] Interface preparada para abrir cadastro a partir de link individual de convite.
+- [ ] Configurar e validar domínio remetente e credenciais Resend no ambiente de produção.
+- [ ] Provisionar com segurança o primeiro administrador responsável por emitir convites.
+- [ ] Concluir testes de integração e testes ponta a ponta do fluxo de convite.
+
 ## 2. Bloqueadores mínimos antes do primeiro usuário externo
 
 - [ ] Termos de Uso e Política de Privacidade finalizados, com identificação do controlador, contato, finalidades, bases legais, fornecedores, retenção, direitos e transferências internacionais; revisão jurídica concluída.
