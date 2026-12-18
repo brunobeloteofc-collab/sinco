@@ -45,9 +45,11 @@ app.use((req, res, next) => {
   next()
 })
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false })
+const passwordPolicy = z.string().min(6).max(12).regex(/[0-9]/, 'A senha deve conter ao menos um número.').regex(/[^A-Za-z0-9]/, 'A senha deve conter ao menos um caractere especial.')
 const credentials = z.object({
   email: z.string().trim().email().max(254).transform(v => v.toLowerCase()),
-  password: z.string().min(12).max(128),
+  // Login accepts legacy passwords; new passwords use passwordPolicy.
+  password: z.string().min(1).max(128),
 })
 function setCookie(res: express.Response, token: string, expires: Date) {
   res.cookie(cookieName, token, { httpOnly: true, secure: production, sameSite: production ? 'none' : 'lax', expires, path: '/' })
@@ -220,12 +222,12 @@ app.get('/api/subjects', async (_req, res, next) => {
 
 app.post('/api/auth/register', authLimiter, async (req, res, next) => {
   try {
-    const parsed = credentials.extend({
+    const parsed = credentials.extend({ password: passwordPolicy,
       displayName: z.string().trim().min(2).max(80),
       acceptedTerms: z.literal(true),
       betaInviteToken: z.string().min(40).max(100).optional(),
     }).safeParse(req.body)
-    if (!parsed.success) return res.status(400).json({ error: 'Dados inválidos. A senha deve ter ao menos 12 caracteres e os termos precisam ser aceitos.' })
+    if (!parsed.success) return res.status(400).json({ error: 'Dados inválidos. A senha deve ter de 6 a 12 caracteres, incluir ao menos um número e um caractere especial, e os termos precisam ser aceitos.' })
     const { email, password, displayName, betaInviteToken } = parsed.data
     if (!publicRegistrationEnabled && (!betaInvitesEnabled || !betaInviteToken)) {
       return res.status(403).json({ error: 'O cadastro está fechado. No momento, o acesso ocorre somente por convite individual do beta.' })
@@ -331,8 +333,8 @@ app.post('/api/admin/bootstrap/request', adminBootstrapLimiter, async (req, res,
 app.post('/api/admin/bootstrap/complete', adminBootstrapLimiter, async (req, res, next) => {
   try {
     if (!adminBootstrapEnabled) return res.status(404).json({ error: 'Procedimento indisponível.' })
-    const parsed = z.object({ token: z.string().min(40).max(100), displayName: z.string().trim().min(2).max(80), password: z.string().min(12).max(128) }).strict().safeParse(req.body)
-    if (!parsed.success) return res.status(400).json({ error: 'Dados inválidos. A senha deve conter ao menos 12 caracteres.' })
+    const parsed = z.object({ token: z.string().min(40).max(100), displayName: z.string().trim().min(2).max(80), password: passwordPolicy }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Dados inválidos. A senha deve ter de 6 a 12 caracteres, incluir ao menos um número e um caractere especial.' })
     const email = process.env.SINCO_BOOTSTRAP_ADMIN_EMAIL!.trim().toLowerCase()
     const passwordHash = await bcrypt.hash(parsed.data.password, 12)
     const sessionToken = createSessionToken()
@@ -478,8 +480,8 @@ app.post('/api/auth/request-password-reset', passwordResetLimiter, async (req, r
 
 app.post('/api/auth/reset-password', passwordResetLimiter, async (req, res, next) => {
   try {
-    const parsed = z.object({ token: z.string().min(40).max(100), password: z.string().min(12).max(128) }).strict().safeParse(req.body)
-    if (!parsed.success) return res.status(400).json({ error: 'Token inválido ou senha fora dos requisitos mínimos.' })
+    const parsed = z.object({ token: z.string().min(40).max(100), password: passwordPolicy }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Token inválido ou senha fora dos requisitos: use de 6 a 12 caracteres, com ao menos um número e um caractere especial.' })
     const client = await db.connect()
     try {
       await client.query('BEGIN')
