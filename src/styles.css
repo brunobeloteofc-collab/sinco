@@ -1099,3 +1099,38 @@ body { padding-bottom: env(safe-area-inset-bottom); }
   object-fit:contain;
   transform:translateY(4px);
 }
+
+/* Scroll recovery: preserve document scrolling on desktop and touch devices. */
+html {
+  height: auto;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+body {
+  height: auto;
+  min-height: 100vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+#root,
+.app-shell {
+  min-height: 100vh;
+  height: auto;
+  overflow: visible;
+}
+.main-area {
+  min-height: 100vh;
+  height: auto;
+  overflow: visible;
+}
+.sidebar {
+  max-height: 100vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
