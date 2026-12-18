@@ -23,6 +23,7 @@ const production = process.env.NODE_ENV === 'production'
 const emailDeliveryConfigured = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM && process.env.APP_BASE_URL)
 const publicRegistrationEnabled = !production || (process.env.ALLOW_PUBLIC_REGISTRATION === 'true' && process.env.PUBLIC_TERMS_APPROVED === 'true' && process.env.PUBLIC_PRIVACY_APPROVED === 'true' && Boolean(process.env.PUBLIC_TERMS_VERSION && process.env.PUBLIC_PRIVACY_VERSION) && emailDeliveryConfigured)
 const betaInvitesEnabled = production && process.env.BETA_INVITES_ENABLED === 'true' && process.env.BETA_TERMS_APPROVED === 'true' && process.env.BETA_PRIVACY_APPROVED === 'true' && Boolean(process.env.BETA_TERMS_VERSION && process.env.BETA_PRIVACY_VERSION) && emailDeliveryConfigured
+const adminBootstrapEnabled = production && Boolean(process.env.SINCO_BOOTSTRAP_ADMIN_EMAIL && emailDeliveryConfigured)
 const nativeAppOrigins = ['https://localhost', 'capacitor://localhost']
 const allowedOrigins = new Set([origin, process.env.RENDER_EXTERNAL_URL, ...nativeAppOrigins].filter((value): value is string => Boolean(value)))
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) throw new Error('SESSION_SECRET deve conter ao menos 32 caracteres.')
@@ -52,7 +53,7 @@ function setCookie(res: express.Response, token: string, expires: Date) {
   res.cookie(cookieName, token, { httpOnly: true, secure: production, sameSite: production ? 'none' : 'lax', expires, path: '/' })
 }
 
-app.get('/api/config', (_req, res) => res.json({ registrationEnabled: publicRegistrationEnabled, betaInvitesEnabled, sincoPlusLaunchDate: process.env.SINCO_PLUS_LAUNCH_DATE || null }))
+app.get('/api/config', (_req, res) => res.json({ registrationEnabled: publicRegistrationEnabled, betaInvitesEnabled, adminBootstrapEnabled, sincoPlusLaunchDate: process.env.SINCO_PLUS_LAUNCH_DATE || null }))
 
 app.get('/api/health', async (_req, res) => {
   try {
@@ -286,6 +287,82 @@ app.post('/api/auth/register', authLimiter, async (req, res, next) => {
 
     setCookie(res, sessionToken!, expires)
     return res.status(201).json({ user: createdUser })
+  } catch (error) { next(error) }
+})
+
+const adminBootstrapLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 3, standardHeaders: 'draft-7', legacyHeaders: false })
+
+app.post('/api/admin/bootstrap/request', adminBootstrapLimiter, async (req, res, next) => {
+  try {
+    const generic = { message: 'Se o procedimento de ativação estiver disponível para este endereço, enviaremos as instruções.' }
+    const parsed = z.object({ email: z.string().trim().email().max(254).transform(value => value.toLowerCase()) }).strict().safeParse(req.body)
+    const configuredEmail = process.env.SINCO_BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase()
+    if (!parsed.success || !adminBootstrapEnabled || parsed.data.email !== configuredEmail) return res.status(202).json(generic)
+    const existingAdmin = await db.query("SELECT 1 FROM user_admin_roles uar JOIN admin_roles ar ON ar.id=uar.role_id WHERE ar.role_key='super_admin' LIMIT 1")
+    if (existingAdmin.rowCount) return res.status(202).json(generic)
+    const rawToken = createAccountActionToken()
+    await db.query('UPDATE admin_bootstrap_tokens SET consumed_at=NOW() WHERE email=$1 AND consumed_at IS NULL', [configuredEmail])
+    await db.query("INSERT INTO admin_bootstrap_tokens(email,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '15 minutes')", [configuredEmail,hashAccountActionToken(rawToken)])
+    try {
+      const bootstrapUrl = new URL('/', process.env.APP_BASE_URL!.replace(/\/$/, ''))
+      bootstrapUrl.searchParams.set('admin_bootstrap', rawToken)
+      await sendTransactionalEmail({
+        to: configuredEmail,
+        subject: 'Ativação da administração inicial do SinCo',
+        text: `Foi solicitada a ativação da conta administradora inicial do SinCo. Se foi você, conclua em até 15 minutos: ${bootstrapUrl.toString()}`,
+        html: `<p>Foi solicitada a ativação da conta administradora inicial do <strong>SinCo</strong>.</p><p><a href="${bootstrapUrl.toString()}">Ativar administração inicial</a></p><p>O link expira em 15 minutos e só funciona se ainda não existir um administrador principal.</p>`,
+      })
+    } catch {
+      await db.query('UPDATE admin_bootstrap_tokens SET consumed_at=NOW() WHERE email=$1 AND token_hash=$2', [configuredEmail,hashAccountActionToken(rawToken)])
+    }
+    return res.status(202).json(generic)
+  } catch (error) { next(error) }
+})
+
+app.post('/api/admin/bootstrap/complete', adminBootstrapLimiter, async (req, res, next) => {
+  try {
+    if (!adminBootstrapEnabled) return res.status(404).json({ error: 'Procedimento indisponível.' })
+    const parsed = z.object({ token: z.string().min(40).max(100), displayName: z.string().trim().min(2).max(80), password: z.string().min(12).max(128) }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Dados inválidos. A senha deve conter ao menos 12 caracteres.' })
+    const email = process.env.SINCO_BOOTSTRAP_ADMIN_EMAIL!.trim().toLowerCase()
+    const passwordHash = await bcrypt.hash(parsed.data.password, 12)
+    const sessionToken = createSessionToken()
+    const expires = sessionExpiry(days)
+    const client = await db.connect()
+    let user
+    try {
+      await client.query('BEGIN')
+      const existingAdmin = await client.query("SELECT 1 FROM user_admin_roles uar JOIN admin_roles ar ON ar.id=uar.role_id WHERE ar.role_key='super_admin' LIMIT 1")
+      if (existingAdmin.rowCount) {
+        await client.query('ROLLBACK')
+        return res.status(409).json({ error: 'A administração inicial já foi ativada.' })
+      }
+      const tokenRow = await client.query(
+        'SELECT id FROM admin_bootstrap_tokens WHERE email=$1 AND token_hash=$2 AND consumed_at IS NULL AND expires_at>NOW() FOR UPDATE',
+        [email,hashAccountActionToken(parsed.data.token)],
+      )
+      if (!tokenRow.rowCount) {
+        await client.query('ROLLBACK')
+        return res.status(400).json({ error: 'O link de ativação é inválido, expirou ou já foi utilizado.' })
+      }
+      const created = await client.query(
+        'INSERT INTO users(email,password_hash,display_name,email_verified_at) VALUES($1,$2,$3,NOW()) RETURNING id,email,display_name AS "displayName",created_at AS "createdAt"',
+        [email,passwordHash,parsed.data.displayName],
+      )
+      user = created.rows[0]
+      const assigned = await client.query("INSERT INTO user_admin_roles(user_id,role_id) SELECT $1,id FROM admin_roles WHERE role_key='super_admin' RETURNING user_id", [user.id])
+      if (!assigned.rowCount) throw new Error('Papel super_admin não encontrado; verifique as migrações administrativas.')
+      await client.query('UPDATE admin_bootstrap_tokens SET consumed_at=NOW() WHERE id=$1', [tokenRow.rows[0].id])
+      await client.query('INSERT INTO sessions(user_id,token_hash,expires_at,user_agent) VALUES($1,$2,$3,$4)', [user.id,hashSessionToken(sessionToken),expires,req.get('user-agent') || null])
+      await client.query("INSERT INTO audit_events(user_id,event_type) VALUES($1,'admin.bootstrap_completed')", [user.id])
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK')
+      if ((error as { code?: string }).code === '23505') return res.status(409).json({ error: 'A conta administradora já existe.' })
+      throw error
+    } finally { client.release() }
+    setCookie(res,sessionToken,expires)
+    return res.status(201).json({ user })
   } catch (error) { next(error) }
 })
 
