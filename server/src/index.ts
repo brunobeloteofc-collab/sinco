@@ -382,7 +382,7 @@ app.post('/api/auth/resend-verification', verificationLimiter, async (req, res, 
     const generic = { message: 'Se houver uma conta pendente para esse endereço, enviaremos um novo link de confirmação.' }
     const parsed = z.object({ email: z.string().trim().email().max(254).transform(value => value.toLowerCase()) }).strict().safeParse(req.body)
     if (!parsed.success) return res.status(202).json(generic)
-    const found = await db.query('SELECT id,email FROM users WHERE email=$1 AND deleted_at IS NULL AND email_verified_at IS NULL', [parsed.data.email])
+    const found = await db.query('SELECT id,email FROM users WHERE email=$1 AND deleted_at IS NULL AND email_verified_at IS NULL AND email_verification_required=TRUE', [parsed.data.email])
     if (found.rows[0]) {
       const userId = found.rows[0].id as string
       const rawToken = createAccountActionToken()
