@@ -4,7 +4,7 @@ import { sincoApi } from '../lib/api'
 
 type Message={role:'user'|'assistant';content:string}
 export default function AssistantDialog({onClose,authenticated}:{onClose:()=>void;authenticated:boolean}) {
- const [messages,setMessages]=useState<Message[]>([{role:'assistant',content:'Olá! Sou o SinCo Assistente. Posso ajudar a compreender conteúdos, organizar seus estudos e explicar temas de concursos. Por onde começamos?'}])
+ const [messages,setMessages]=useState<Message[]>([{role:'assistant',content:'Olá! Eu sou Alex, seu companheiro de estudos no SinCo. Posso explicar conteúdos, organizar sua preparação, analisar editais e ajudar você a acompanhar sua evolução. Por onde começamos?'}])
  const [input,setInput]=useState('')
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
@@ -27,9 +27,9 @@ export default function AssistantDialog({onClose,authenticated}:{onClose:()=>voi
  }
  return <div className="modal-backdrop assistant-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
   <section className="preferences-modal assistant-modal" role="dialog" aria-modal="true" aria-labelledby="assistant-title">
-   <div className="modal-head"><div className="assistant-brand"><span className="assistant-brand-icon"><Sparkles size={19}/></span><div><span className="eyebrow">TUTORIA INTELIGENTE</span><h2 id="assistant-title">SinCo Assistente</h2></div></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><X size={19}/></button></div>
+   <div className="modal-head"><div className="assistant-brand"><span className="assistant-brand-icon"><img src="/images/alex-mascot.svg" alt="" /></span><div><span className="eyebrow">SEU TUTOR INTELIGENTE</span><h2 id="assistant-title">Alex · SinCo Assistente</h2></div></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><X size={19}/></button></div>
    <div className="assistant-disclaimer">Respostas geradas por IA podem conter erros. Confira leis, editais e informações importantes nas fontes oficiais.</div>
-   <div className="assistant-messages">{messages.map((message,i)=><article className={'assistant-message '+message.role} key={i}><span className="assistant-message-icon">{message.role==='assistant'?<Bot size={16}/>:<UserRound size={16}/>}</span><div className="assistant-message-body"><strong>{message.role==='assistant'?'Alex · SinCo':'Você'}</strong><p>{message.content}</p></div></article>)}{busy&&<article className="assistant-message assistant"><span className="assistant-message-icon"><Bot size={16}/></span><div className="assistant-message-body"><strong>Alex está pensando...</strong><p className="assistant-typing">Preparando uma resposta cuidadosa</p></div></article>}<div ref={bottom}/></div>
+   <div className="assistant-messages">{messages.map((message,i)=><article className={'assistant-message '+message.role} key={i}><span className="assistant-message-icon">{message.role==='assistant'?<img className="assistant-avatar-mini" src="/images/alex-mascot.svg" alt="" />:<UserRound size={16}/>}</span><div className="assistant-message-body"><strong>{message.role==='assistant'?'Alex · SinCo':'Você'}</strong><p>{message.content}</p></div></article>)}{busy&&<article className="assistant-message assistant"><span className="assistant-message-icon"><img className="assistant-avatar-mini" src="/images/alex-mascot.svg" alt="" /></span><div className="assistant-message-body"><strong>Alex está pensando...</strong><p className="assistant-typing">Preparando uma resposta cuidadosa</p></div></article>}<div ref={bottom}/></div>
    {!authenticated&&<div className="assistant-login-note">Entre na sua conta para ativar a conversa com IA.</div>}
    {authenticated&&<label className="assistant-consent"><input type="checkbox" checked={aiConsent} disabled={consentBusy} onChange={e=>updateConsent(e.target.checked)}/><span>Autorizo o envio das mensagens que eu escolher ao Cloudflare Workers AI para gerar respostas. Posso retirar esta autorização a qualquer momento.</span></label>}
    {error&&<p role="alert" className="auth-error">{error}</p>}
