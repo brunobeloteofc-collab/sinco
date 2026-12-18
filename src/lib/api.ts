@@ -30,6 +30,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       }
       break
     } catch (error) {
+      response = undefined
       lastError = error
       if (!safeToRetry || attempt === maxAttempts || (error instanceof DOMException && error.name === 'AbortError')) throw error
       await new Promise(resolve => window.setTimeout(resolve, 300 * attempt))
