@@ -1066,3 +1066,15 @@ body { padding-bottom: env(safe-area-inset-bottom); }
   object-fit:contain;
   transform:translateY(4px);
 }
+
+
+/* The Alex shortcut uses the same mascot artwork as the dashboard and tutor. */
+.brand-mark { display:grid; place-items:center; overflow:hidden; }
+.brand-mark img { width:38px; height:42px; }
+.mobile-alex-icon {
+  display:block;
+  width:25px;
+  height:25px;
+  object-fit:contain;
+  filter:drop-shadow(0 2px 2px rgba(19,37,62,.15));
+}
