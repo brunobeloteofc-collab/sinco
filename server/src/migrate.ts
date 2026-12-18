@@ -2,6 +2,7 @@ import 'dotenv/config'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { db } from './db.js'
+import { isMigrationFile } from './migration-utils.js'
 
 async function migrate() {
   const schema = (process.env.SINCO_DB_SCHEMA || 'sinco').replace(/[^a-zA-Z0-9_]/g, '')
