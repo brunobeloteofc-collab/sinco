@@ -1,5 +1,11 @@
 const API_URL = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:4000/api')).replace(/\/$/, '')
 export type SinCoUser = { id: string; email: string; displayName: string; createdAt: string }
+export class SinCoApiError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message)
+    this.name = 'SinCoApiError'
+  }
+}
 export type Opportunity = { id: string; status: string; positionTitle: string; institution: string; state: string | null; municipality: string | null; educationLevel: string | null; applicationsEndAt: string | null; verifiedAt: string | null; noticeUrl: string | null; sourceUrl: string | null }
 
 export type SinCoProfile = SinCoUser & { profileData: { education?: string; interests?: string; region?: string } }
@@ -31,7 +37,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!response) throw lastError instanceof Error ? lastError : new Error('Não foi possível conectar ao SinCo. Verifique sua internet e tente novamente.')
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}))
-    throw new Error(payload.error || 'Não foi possível concluir a solicitação.')
+    throw new SinCoApiError(payload.error || 'Não foi possível concluir a solicitação.', response.status)
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
