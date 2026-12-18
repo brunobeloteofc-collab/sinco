@@ -17,17 +17,17 @@ async function migrate() {
     await client.query('SELECT pg_advisory_lock($1, $2)', [1936876911, 1])
     lockAcquired = true
 
-    await client.query(\`CREATE SCHEMA IF NOT EXISTS "\${schema}"\`)
-    await client.query(\`SET search_path TO "\${schema}", public\`)
-    await client.query(\`CREATE TABLE IF NOT EXISTS schema_migrations (
+    await client.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`)
+    await client.query(`SET search_path TO "${schema}", public`)
+    await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       filename VARCHAR(255) PRIMARY KEY,
       applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )\`)
+    )`)
 
     for (const filename of files) {
       const existing = await client.query('SELECT filename FROM schema_migrations WHERE filename=$1', [filename])
       if (existing.rowCount) {
-        process.stdout.write(\`skip \${filename}\n\`)
+        process.stdout.write(`skip ${filename}\n`)
         continue
       }
 
@@ -37,7 +37,7 @@ async function migrate() {
         await client.query(sql)
         await client.query('INSERT INTO schema_migrations(filename) VALUES($1)', [filename])
         await client.query('COMMIT')
-        process.stdout.write(\`applied \${filename}\n\`)
+        process.stdout.write(`applied ${filename}\n`)
       } catch (error) {
         await client.query('ROLLBACK')
         throw error
