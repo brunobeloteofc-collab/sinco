@@ -918,3 +918,106 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 .auth-restore-banner { align-items: flex-start; }
 .auth-restore-banner > div { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .auth-restore-banner .text-button { margin-top: 2px; padding: 0; font-size: 11px; }
+
+
+/* Alex — mascote oficial compartilhado entre dashboard e Mundo do Alex. */
+.alex-banner {
+  min-height: 206px;
+  padding: 18px 30px 14px 20px;
+  background:
+    radial-gradient(circle at 13% 52%, rgba(218,188,119,.19), transparent 24%),
+    linear-gradient(112deg, #101e38 0%, #18365d 66%, #244a73 100%);
+}
+.alex-mascot-wrap {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  align-self: stretch;
+  width: 172px;
+  min-width: 172px;
+  margin: -4px 22px -14px -5px;
+  overflow: hidden;
+}
+.alex-mascot-wrap::before {
+  content: "";
+  position: absolute;
+  width: 132px;
+  height: 132px;
+  left: 20px;
+  bottom: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(231,204,145,.28), rgba(231,204,145,0) 70%);
+}
+.alex-mascot {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 164px;
+  height: 190px;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 9px 13px rgba(2,10,24,.28));
+  animation: alex-float 5s ease-in-out infinite;
+}
+@keyframes alex-float {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+.alex-copy h2 { font-size: clamp(19px,2vw,23px); letter-spacing: -.45px; }
+.alex-copy p { max-width: 590px; font-size: 12px; }
+.alex-avatar-stage {
+  position: relative;
+  overflow: hidden;
+  min-height: 300px;
+  padding: 15px 12px 18px;
+  background:
+    radial-gradient(circle at 50% 39%, rgba(226,198,135,.28), transparent 42%),
+    linear-gradient(145deg,#142947,#294d76);
+  color: #fff;
+}
+.alex-avatar-stage::before, .alex-avatar-stage::after {
+  content: "";
+  position: absolute;
+  border: 1px solid rgba(255,255,255,.11);
+  border-radius: 50%;
+  width: 240px; height: 240px;
+  top: 8px; left: 50%; transform: translateX(-50%);
+}
+.alex-avatar-stage::after { width: 290px; height: 290px; top: -17px; }
+.alex-world-mascot {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: min(220px,72%);
+  height: 218px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 16px rgba(0,0,0,.22));
+}
+.alex-avatar-stage strong, .alex-avatar-stage span { position: relative; z-index: 1; }
+.alex-avatar-stage strong { color: #f5dfaa; font-size: 22px; }
+.alex-avatar-stage span { color: #d7e2ef; }
+.alex-avatar-stage.night {
+  background: radial-gradient(circle at 50% 38%,rgba(204,174,109,.22),transparent 42%),linear-gradient(145deg,#101a31,#263f65);
+}
+.alex-avatar-stage.study {
+  background: radial-gradient(circle at 50% 38%,rgba(204,174,109,.22),transparent 42%),linear-gradient(145deg,#17304c,#42627d);
+}
+@media(max-width:760px) {
+  .alex-banner { min-height: 174px; padding: 14px 16px 13px 9px; }
+  .alex-mascot-wrap { width: 116px; min-width: 116px; margin: 0 12px 0 -5px; }
+  .alex-mascot { width: 118px; height: 150px; }
+  .alex-mascot-wrap::before { width: 100px; height: 100px; left: 8px; }
+  .alex-copy h2 { font-size: 16px; line-height: 1.25; }
+  .alex-copy p { font-size: 10px; line-height: 1.45; margin-bottom: 9px; }
+  .alex-decoration { display: none; }
+}
+@media(max-width:420px) {
+  .alex-banner { padding-left: 5px; padding-right: 12px; }
+  .alex-mascot-wrap { width: 91px; min-width: 91px; margin-right: 8px; }
+  .alex-mascot { width: 98px; height: 132px; }
+  .alex-copy h2 { font-size: 15px; }
+  .alex-label { font-size: 7px; letter-spacing: .8px; }
+}
+@media(prefers-reduced-motion:reduce) { .alex-mascot { animation:none; } }
