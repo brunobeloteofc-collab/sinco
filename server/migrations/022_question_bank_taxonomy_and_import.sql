@@ -18,3 +18,7 @@ CREATE INDEX IF NOT EXISTS question_items_topic_idx
 CREATE UNIQUE INDEX IF NOT EXISTS question_items_source_question_uidx
   ON question_items(source_document_key,source_question_number)
   WHERE source_document_key IS NOT NULL AND source_question_number IS NOT NULL;
+
+INSERT INTO study_subjects(name,category)
+VALUES ('Matemática','Conhecimentos gerais')
+ON CONFLICT(name) DO NOTHING;
