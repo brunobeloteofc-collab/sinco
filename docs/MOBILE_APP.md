@@ -36,11 +36,9 @@ O workflow `.github/workflows/android.yml` compila um APK debug em pushes releva
 ## Limites atuais
 O app está em fase inicial de empacotamento. O workflow gera um APK de depuração, não uma versão pronta para usuários finais. A API continua hospedada no Render e depende da disponibilidade do serviço e do banco Neon. O registro público permanece desativado no ambiente de produção.
 
-
 ## Identidade nativa do Android
 
-O fluxo de compilação copia os recursos adaptativos de ícone e a arte vetorial de abertura do Alex para o projeto Android gerado pelo Capacitor. O ícone adaptativo usa a coruja Alex com óculos dourados e gravata-borboleta, sobre fundo azul-marinho. Em versões anteriores ao Android 12, a tela de abertura usa `drawable/splash.xml` com escala CENTER_INSIDE. No Android 12 ou superior, o sistema operacional controla a tela inicial e apresenta o ícone adaptativo do aplicativo. A compatibilidade visual deve ser conferida em diferentes launchers e versões do Android antes da distribuição.
-
+O fluxo de compilação copia os recursos adaptativos de ícone e a arte vetorial de abertura do Alex para o projeto Android gerado pelo Capacitor. O ícone adaptativo usa a coruja Alex com óculos dourados e gravata-borboleta, sobre fundo azul-marinho. Em versões anteriores ao Android 12, a tela de abertura usa o recurso vetorial `drawable/alex_splash.xml`, configurado com escala `CENTER_INSIDE`. No Android 12 ou superior, o sistema operacional controla a tela inicial e apresenta o ícone adaptativo do aplicativo por meio da API nativa de splash screen. A compatibilidade visual deve ser conferida em diferentes launchers e versões do Android antes da distribuição.
 
 ## Resiliência de rede
 
