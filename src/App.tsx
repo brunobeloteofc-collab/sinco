@@ -388,7 +388,7 @@ export default function App() {
         <button className={active === 'Concursos e oportunidades' ? 'active' : ''} onClick={() => navigate('Concursos e oportunidades')} aria-current={active === 'Concursos e oportunidades' ? 'page' : undefined}><Search size={19}/><span>Concursos</span></button>
         <button className={active === 'Preparação' ? 'active' : ''} onClick={() => navigate('Preparação')} aria-current={active === 'Preparação' ? 'page' : undefined}><GraduationCap size={19}/><span>Estudar</span></button>
         <button className={active === 'Meu desempenho' ? 'active' : ''} onClick={() => navigate('Meu desempenho')} aria-current={active === 'Meu desempenho' ? 'page' : undefined}><ChartNoAxesCombined size={19}/><span>Desempenho</span></button>
-        <button onClick={() => { setAlexTab('store'); setAlexOpen(true) }}><Sparkles size={19}/><span>Alex</span></button>
+        <button onClick={() => { setAlexTab('alex'); setAlexOpen(true) }}><img className="mobile-alex-icon" src="/images/alex-mascot.svg" alt="" /><span>Alex</span></button>
       </nav>
       <footer><span>© 2026 SinCo. Todos os direitos reservados.</span><span>Uma jornada de cada vez. <b>✦</b></span></footer>
       </div>
