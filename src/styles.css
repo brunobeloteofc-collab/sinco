@@ -884,3 +884,31 @@ body { padding-bottom: env(safe-area-inset-bottom); }
     color: #e4edf9;
   }
 }
+
+
+/* Connection status: explicit, accessible feedback without implying offline sync. */
+.connection-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 14px 28px 0;
+  padding: 13px 16px;
+  border: 1px solid rgba(174, 119, 37, .28);
+  border-radius: 13px;
+  background: linear-gradient(120deg, rgba(255, 247, 225, .97), rgba(255, 251, 241, .94));
+  color: #674819;
+  box-shadow: 0 8px 22px rgba(83, 60, 24, .07);
+}
+.connection-banner > svg { flex: 0 0 auto; margin-top: 2px; }
+.connection-banner div { display: grid; gap: 3px; }
+.connection-banner strong { font-size: 13px; }
+.connection-banner span { font-size: 12px; line-height: 1.45; color: #80643b; }
+:root[data-theme="dark"] .connection-banner {
+  border-color: rgba(211, 165, 88, .28);
+  background: linear-gradient(120deg, rgba(65, 49, 29, .96), rgba(47, 39, 29, .96));
+  color: #f2d7a5;
+}
+:root[data-theme="dark"] .connection-banner span { color: #d0b98e; }
+@media (max-width: 760px) {
+  .connection-banner { margin: 10px 12px 0; padding: 12px; }
+}
