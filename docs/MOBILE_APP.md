@@ -29,7 +29,7 @@ O workflow `.github/workflows/android.yml` compila um APK debug em pushes releva
 - Validar build Android e instalar em dispositivo físico.
 - Revisar navegação de retorno, teclado, rotação, áreas seguras e comportamento em rede instável.
 - Validar login, encerramento e persistência da sessão no WebView Android.
-- Preparar ícones adaptativos e telas nativas de abertura.
+- Refinar e validar a tela nativa de abertura em aparelhos reais.
 - Configurar assinatura de release e pipeline AAB quando a versão beta estiver aprovada.
 - Avaliar iOS após estabilizar Android; a arquitetura Capacitor já permite compartilhar a interface.
 
@@ -40,3 +40,8 @@ O app está em fase inicial de empacotamento. O workflow gera um APK de depuraç
 ## Identidade nativa do Android
 
 O fluxo de compilação copia os recursos adaptativos de ícone do Alex/owl para o projeto Android gerado pelo Capacitor. Os ícones adaptativos usam fundo azul-marinho institucional e arte vetorial dourada e off-white. A alteração é aplicada durante cada build automatizado; a compatibilidade visual deve ser conferida em diferentes launchers e versões do Android antes da distribuição.
+
+
+## Resiliência de rede
+
+As consultas HTTP idempotentes (GET/HEAD) fazem até duas novas tentativas após falhas de conexão ou respostas transitórias 502, 503 e 504, com pequenos intervalos progressivos. Operações que alteram dados não são repetidas automaticamente, evitando duplicidade em ações como criar registros, enviar mensagens ou efetuar alterações. O aviso de ausência de conexão informa que recursos dependentes do servidor podem ficar indisponíveis; o aplicativo ainda não oferece sincronização offline.
