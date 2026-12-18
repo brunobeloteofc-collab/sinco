@@ -20,6 +20,9 @@ Não alterar `ALLOW_PUBLIC_REGISTRATION` para `true` como atalho para o beta. O 
 - [x] Cadastro por convite de uso único, vinculado ao e-mail destinatário e com validade de sete dias.
 - [x] Interface preparada para abrir cadastro a partir de link individual de convite.
 - [ ] Configurar e validar domínio remetente e credenciais Resend no ambiente de produção.
+- [x] API de solicitação e redefinição de senha implementada; interface de recuperação adicionada.
+- [ ] Implementar verificação de e-mail para cadastros públicos.
+- [ ] Provisionar primeiro administrador por procedimento seguro e auditável.
 - [ ] Provisionar com segurança o primeiro administrador responsável por emitir convites.
 - [ ] Concluir testes de integração e testes ponta a ponta do fluxo de convite.
 
