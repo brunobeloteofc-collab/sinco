@@ -19,12 +19,21 @@ Não alterar `ALLOW_PUBLIC_REGISTRATION` para `true` como atalho para o beta. O 
 - [x] Rota de criação/revogação de convites com verificação de permissão administrativa.
 - [x] Cadastro por convite de uso único, vinculado ao e-mail destinatário e com validade de sete dias.
 - [x] Interface preparada para abrir cadastro a partir de link individual de convite.
+- [x] Bootstrap do primeiro superadministrador por link enviado ao e-mail configurado, de uso único e validade de 15 minutos.
 - [ ] Configurar e validar domínio remetente e credenciais Resend no ambiente de produção.
 - [x] API de solicitação e redefinição de senha implementada; interface de recuperação adicionada.
 - [x] Implementar verificação de e-mail para cadastros públicos com token de uso único e expiração de 24 horas.
 - [ ] Provisionar primeiro administrador por procedimento seguro e auditável.
-- [ ] Provisionar com segurança o primeiro administrador responsável por emitir convites.
+- [ ] Configurar no Render o e-mail inicial do administrador (SINCO_BOOTSTRAP_ADMIN_EMAIL), a chave Resend, remetente verificado e APP_BASE_URL.
+- [ ] Concluir a ativação do primeiro superadministrador pelo link enviado ao e-mail configurado.
 - [ ] Concluir testes de integração e testes ponta a ponta do fluxo de convite.
+
+## Configuração operacional necessária no Render
+
+- Definir `RESEND_API_KEY`, `EMAIL_FROM` (domínio autenticado no Resend), `APP_BASE_URL` e `SINCO_BOOTSTRAP_ADMIN_EMAIL` no serviço web. Nunca colocar a chave em variáveis `VITE_*` ou no repositório.
+- Acesse a aplicação e use **Ativar conta administradora inicial**; o link de ativação é enviado somente ao e-mail configurado, expira em 15 minutos e só funciona enquanto não houver superadministrador.
+- Depois de ativado o primeiro administrador, a opção de bootstrap desaparece da interface. O administrador poderá emitir convites somente quando as aprovações jurídicas e variáveis de beta estiverem configuradas.
+- Não habilitar `ALLOW_PUBLIC_REGISTRATION` para abrir o beta. Convites e cadastro público possuem controles separados.
 
 ## 2. Bloqueadores mínimos antes do primeiro usuário externo
 
