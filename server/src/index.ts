@@ -259,6 +259,70 @@ app.post('/api/auth/register', authLimiter, async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+const passwordResetLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 3, standardHeaders: 'draft-7', legacyHeaders: false })
+
+app.post('/api/auth/request-password-reset', passwordResetLimiter, async (req, res, next) => {
+  try {
+    const parsed = z.object({ email: z.string().trim().email().max(254).transform(value => value.toLowerCase()) }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(200).json({ message: 'Se a conta existir, enviaremos as instruções de redefinição.' })
+    const found = await db.query('SELECT id,email FROM users WHERE email=$1 AND deleted_at IS NULL', [parsed.data.email])
+    if (found.rows[0]) {
+      const userId = found.rows[0].id as string
+      const rawToken = createAccountActionToken()
+      const expires = new Date(Date.now() + 60 * 60 * 1000)
+      await db.query("UPDATE account_action_tokens SET consumed_at=NOW() WHERE user_id=$1 AND purpose='password_reset' AND consumed_at IS NULL", [userId])
+      await db.query("INSERT INTO account_action_tokens(user_id,purpose,token_hash,expires_at) VALUES($1,'password_reset',$2,$3)", [userId,hashAccountActionToken(rawToken),expires])
+      await db.query("INSERT INTO email_delivery_events(user_id,event_type) VALUES($1,'password_reset_requested')", [userId])
+      try {
+        const baseUrl = process.env.APP_BASE_URL
+        if (!baseUrl) throw new Error('APP_BASE_URL não configurada.')
+        const resetUrl = new URL('/', baseUrl.replace(/\/$/, ''))
+        resetUrl.searchParams.set('reset_password', rawToken)
+        const delivery = await sendTransactionalEmail({
+          to: found.rows[0].email,
+          subject: 'Redefinição de senha do SinCo',
+          text: `Recebemos uma solicitação para redefinir sua senha. Acesse: ${resetUrl.toString()}\nO link expira em uma hora. Se você não solicitou, ignore esta mensagem.`,
+          html: `<p>Recebemos uma solicitação para redefinir sua senha do <strong>SinCo</strong>.</p><p><a href="${resetUrl.toString()}">Redefinir minha senha</a></p><p>O link expira em uma hora. Se você não solicitou, ignore esta mensagem.</p>`,
+        })
+        await db.query("INSERT INTO email_delivery_events(user_id,event_type,provider_message_id) VALUES($1,'password_reset_sent',$2)", [userId,delivery.id])
+      } catch {
+        await db.query("INSERT INTO email_delivery_events(user_id,event_type) VALUES($1,'password_reset_failed')", [userId]).catch(() => {})
+      }
+    }
+    return res.status(202).json({ message: 'Se a conta existir, enviaremos as instruções de redefinição.' })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/auth/reset-password', passwordResetLimiter, async (req, res, next) => {
+  try {
+    const parsed = z.object({ token: z.string().min(40).max(100), password: z.string().min(12).max(128) }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Token inválido ou senha fora dos requisitos mínimos.' })
+    const client = await db.connect()
+    try {
+      await client.query('BEGIN')
+      const found = await client.query(
+        "SELECT id,user_id FROM account_action_tokens WHERE purpose='password_reset' AND token_hash=$1 AND consumed_at IS NULL AND expires_at>NOW() FOR UPDATE",
+        [hashAccountActionToken(parsed.data.token)],
+      )
+      if (!found.rowCount) {
+        await client.query('ROLLBACK')
+        return res.status(400).json({ error: 'O link de redefinição é inválido, expirou ou já foi utilizado.' })
+      }
+      const tokenRow = found.rows[0]
+      const passwordHash = await bcrypt.hash(parsed.data.password, 12)
+      await client.query('UPDATE users SET password_hash=$1,updated_at=NOW() WHERE id=$2 AND deleted_at IS NULL', [passwordHash,tokenRow.user_id])
+      await client.query('UPDATE account_action_tokens SET consumed_at=NOW() WHERE id=$1', [tokenRow.id])
+      await client.query('DELETE FROM sessions WHERE user_id=$1', [tokenRow.user_id])
+      await client.query("INSERT INTO audit_events(user_id,event_type) VALUES($1,'auth.password_reset')", [tokenRow.user_id])
+      await client.query('COMMIT')
+      return res.json({ message: 'Senha redefinida. Entre novamente com sua nova senha.' })
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally { client.release() }
+  } catch (error) { next(error) }
+})
+
 app.post('/api/auth/login', authLimiter, async (req, res, next) => {
   try {
     const parsed = credentials.safeParse(req.body)
