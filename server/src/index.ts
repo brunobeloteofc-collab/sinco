@@ -222,10 +222,13 @@ app.post('/api/auth/register', authLimiter, async (req, res, next) => {
     if (betaInviteToken && !betaInvitesEnabled && !publicRegistrationEnabled) {
       return res.status(403).json({ error: 'O sistema de convites do beta não está habilitado.' })
     }
+    const requiresVerification = production && publicRegistrationEnabled
     const passwordHash = await bcrypt.hash(password, 12)
-    const token = createSessionToken()
+    const sessionToken = requiresVerification ? null : createSessionToken()
+    const verificationToken = requiresVerification ? createAccountActionToken() : null
     const expires = sessionExpiry(days)
     const client = await db.connect()
+    let createdUser
     try {
       await client.query('BEGIN')
       if (!publicRegistrationEnabled) {
@@ -243,19 +246,112 @@ app.post('/api/auth/register', authLimiter, async (req, res, next) => {
       }
       const created = await client.query(
         'INSERT INTO users (email, password_hash, display_name, email_verified_at) VALUES ($1,$2,$3,CASE WHEN $4 THEN NOW() ELSE NULL END) RETURNING id,email,display_name AS "displayName",created_at AS "createdAt"',
-        [email, passwordHash, displayName, !publicRegistrationEnabled],
+        [email, passwordHash, displayName, !requiresVerification],
       )
-      await client.query('INSERT INTO sessions (user_id,token_hash,expires_at,user_agent) VALUES ($1,$2,$3,$4)', [created.rows[0].id, hashSessionToken(token), expires, req.get('user-agent') || null])
-      await client.query("INSERT INTO user_consents(user_id,consent_type,granted,policy_version) VALUES ($1,'terms',TRUE,'draft-1'),($1,'privacy',TRUE,'draft-1')", [created.rows[0].id])
-      await client.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES ($1,'account.created',$2::jsonb)", [created.rows[0].id, JSON.stringify({ access: publicRegistrationEnabled ? 'public' : 'beta_invite' })])
+      createdUser = created.rows[0]
+      if (requiresVerification) {
+        await client.query("INSERT INTO account_action_tokens(user_id,purpose,token_hash,expires_at) VALUES($1,'verify_email',$2,NOW()+INTERVAL '24 hours')", [createdUser.id,hashAccountActionToken(verificationToken!)])
+      } else {
+        await client.query('INSERT INTO sessions (user_id,token_hash,expires_at,user_agent) VALUES ($1,$2,$3,$4)', [createdUser.id, hashSessionToken(sessionToken!), expires, req.get('user-agent') || null])
+      }
+      await client.query("INSERT INTO user_consents(user_id,consent_type,granted,policy_version) VALUES ($1,'terms',TRUE,'draft-1'),($1,'privacy',TRUE,'draft-1')", [createdUser.id])
+      await client.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES ($1,'account.created',$2::jsonb)", [createdUser.id, JSON.stringify({ access: requiresVerification ? 'public_pending_verification' : publicRegistrationEnabled ? 'public_development' : 'beta_invite' })])
       await client.query('COMMIT')
-      setCookie(res, token, expires)
-      return res.status(201).json({ user: created.rows[0] })
     } catch (error) {
       await client.query('ROLLBACK')
       if ((error as { code?: string }).code === '23505') return res.status(409).json({ error: 'Não foi possível criar a conta com esse e-mail.' })
       throw error
     } finally { client.release() }
+
+    if (requiresVerification) {
+      await db.query("INSERT INTO email_delivery_events(user_id,event_type) VALUES($1,'verification_requested')", [createdUser.id])
+      try {
+        const baseUrl = process.env.APP_BASE_URL
+        if (!baseUrl) throw new Error('APP_BASE_URL não configurada.')
+        const verifyUrl = new URL('/', baseUrl.replace(/\/$/, ''))
+        verifyUrl.searchParams.set('verify_email', verificationToken!)
+        const delivery = await sendTransactionalEmail({
+          to: email,
+          subject: 'Confirme seu e-mail para acessar o SinCo',
+          text: `Para confirmar seu e-mail e ativar sua conta SinCo, acesse: ${verifyUrl.toString()}\nO link expira em 24 horas.`,
+          html: `<p>Confirme seu endereço de e-mail para ativar sua conta no <strong>SinCo</strong>.</p><p><a href="${verifyUrl.toString()}">Confirmar meu e-mail</a></p><p>O link expira em 24 horas.</p>`,
+        })
+        await db.query("INSERT INTO email_delivery_events(user_id,event_type,provider_message_id) VALUES($1,'verification_sent',$2)", [createdUser.id,delivery.id])
+      } catch {
+        await db.query("INSERT INTO email_delivery_events(user_id,event_type) VALUES($1,'verification_failed')", [createdUser.id]).catch(() => {})
+      }
+      return res.status(202).json({ verificationRequired: true, message: 'Conta criada. Confira seu e-mail para confirmar o endereço e ativar o acesso. Se a mensagem não chegar, solicite um novo link.' })
+    }
+
+    setCookie(res, sessionToken!, expires)
+    return res.status(201).json({ user: createdUser })
+  } catch (error) { next(error) }
+})
+
+const verificationLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 3, standardHeaders: 'draft-7', legacyHeaders: false })
+
+app.post('/api/auth/resend-verification', verificationLimiter, async (req, res, next) => {
+  try {
+    const generic = { message: 'Se houver uma conta pendente para esse endereço, enviaremos um novo link de confirmação.' }
+    const parsed = z.object({ email: z.string().trim().email().max(254).transform(value => value.toLowerCase()) }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(202).json(generic)
+    const found = await db.query('SELECT id,email FROM users WHERE email=$1 AND deleted_at IS NULL AND email_verified_at IS NULL', [parsed.data.email])
+    if (found.rows[0]) {
+      const userId = found.rows[0].id as string
+      const rawToken = createAccountActionToken()
+      await db.query("UPDATE account_action_tokens SET consumed_at=NOW() WHERE user_id=$1 AND purpose='verify_email' AND consumed_at IS NULL", [userId])
+      await db.query("INSERT INTO account_action_tokens(user_id,purpose,token_hash,expires_at) VALUES($1,'verify_email',$2,NOW()+INTERVAL '24 hours')", [userId,hashAccountActionToken(rawToken)])
+      await db.query("INSERT INTO email_delivery_events(user_id,event_type) VALUES($1,'verification_requested')", [userId])
+      try {
+        const baseUrl = process.env.APP_BASE_URL
+        if (!baseUrl) throw new Error('APP_BASE_URL não configurada.')
+        const verifyUrl = new URL('/', baseUrl.replace(/\/$/, ''))
+        verifyUrl.searchParams.set('verify_email', rawToken)
+        const delivery = await sendTransactionalEmail({
+          to: found.rows[0].email,
+          subject: 'Confirme seu e-mail para acessar o SinCo',
+          text: `Para confirmar seu e-mail, acesse: ${verifyUrl.toString()}\nO link expira em 24 horas.`,
+          html: `<p>Confirme seu endereço de e-mail para ativar sua conta no <strong>SinCo</strong>.</p><p><a href="${verifyUrl.toString()}">Confirmar meu e-mail</a></p><p>O link expira em 24 horas.</p>`,
+        })
+        await db.query("INSERT INTO email_delivery_events(user_id,event_type,provider_message_id) VALUES($1,'verification_sent',$2)", [userId,delivery.id])
+      } catch {
+        await db.query("INSERT INTO email_delivery_events(user_id,event_type) VALUES($1,'verification_failed')", [userId]).catch(() => {})
+      }
+    }
+    return res.status(202).json(generic)
+  } catch (error) { next(error) }
+})
+
+app.post('/api/auth/verify-email', verificationLimiter, async (req, res, next) => {
+  try {
+    const parsed = z.object({ token: z.string().min(40).max(100) }).strict().safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Link de confirmação inválido.' })
+    const client = await db.connect()
+    let user
+    const sessionToken = createSessionToken()
+    const expires = sessionExpiry(days)
+    try {
+      await client.query('BEGIN')
+      const found = await client.query(
+        "SELECT t.id,t.user_id,u.email,u.display_name AS \"displayName\",u.created_at AS \"createdAt\" FROM account_action_tokens t JOIN users u ON u.id=t.user_id WHERE t.purpose='verify_email' AND t.token_hash=$1 AND t.consumed_at IS NULL AND t.expires_at>NOW() AND u.deleted_at IS NULL FOR UPDATE OF t",
+        [hashAccountActionToken(parsed.data.token)],
+      )
+      if (!found.rowCount) {
+        await client.query('ROLLBACK')
+        return res.status(400).json({ error: 'O link de confirmação é inválido, expirou ou já foi utilizado.' })
+      }
+      user = found.rows[0]
+      await client.query('UPDATE users SET email_verified_at=COALESCE(email_verified_at,NOW()),updated_at=NOW() WHERE id=$1', [user.user_id])
+      await client.query('UPDATE account_action_tokens SET consumed_at=NOW() WHERE id=$1', [user.id])
+      await client.query('INSERT INTO sessions(user_id,token_hash,expires_at,user_agent) VALUES($1,$2,$3,$4)', [user.user_id,hashSessionToken(sessionToken),expires,req.get('user-agent') || null])
+      await client.query("INSERT INTO audit_events(user_id,event_type) VALUES($1,'auth.email_verified')", [user.user_id])
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally { client.release() }
+    setCookie(res,sessionToken,expires)
+    return res.json({ user: { id:user.user_id,email:user.email,displayName:user.displayName,createdAt:user.createdAt } })
   } catch (error) { next(error) }
 })
 
