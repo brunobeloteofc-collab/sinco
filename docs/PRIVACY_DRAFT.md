@@ -1,6 +1,6 @@
 # Política de Privacidade do SinCo (minuta para revisão)
 
-**Status:** minuta técnica em elaboração. O controlador será uma pessoa física, conforme decisão do responsável pelo projeto em 18/12/2026. A publicação permanece bloqueada até inserir a identificação civil do controlador, canal de contato, fornecedores efetivos, prazos de retenção e demais informações operacionais, além de revisão jurídica.
+**Status:** minuta técnica em elaboração. O controlador pessoa física é **Bruno Eduardo Ribeiro Belote**. A publicação permanece bloqueada até inserir canal de contato, fornecedores efetivos, prazos de retenção e demais informações operacionais, além de revisão jurídica.
 
 ## 1. Dados tratados
 A plataforma poderá tratar dados de cadastro, preferências, atividades de estudo, registros do diário, interações com assistentes, dados técnicos de sessão e registros de segurança, conforme os recursos efetivamente utilizados.
@@ -28,4 +28,6 @@ O titular poderá exercer os direitos previstos na LGPD por canal de atendimento
 O cadastro público permanece desativado no ambiente de pré-lançamento. A ativação dependerá da conclusão das etapas obrigatórias de infraestrutura, segurança, conteúdo e revisão jurídica. O acesso de contas já existentes permanece sujeito à autenticação normal.
 
 ## 9. Controlador e contato
-O controlador será pessoa física. Antes da publicação, inserir seu nome civil completo e um canal de contato para assuntos de privacidade; avaliar com orientação jurídica se endereço para correspondência e indicação de encarregado são aplicáveis. Não solicitar nem publicar CPF no texto público sem necessidade e fundamento. Confirmar também fornecedores, subprocessadores, localização/transferências internacionais e prazos de retenção.
+**Controlador:** Bruno Eduardo Ribeiro Belote (pessoa física).
+
+Antes da publicação, inserir um canal de contato para assuntos de privacidade; avaliar com orientação jurídica se endereço para correspondência e indicação de encarregado são aplicáveis. Não solicitar nem publicar CPF no texto público sem necessidade e fundamento. Confirmar também fornecedores, subprocessadores, localização/transferências internacionais e prazos de retenção.
