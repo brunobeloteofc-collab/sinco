@@ -1755,8 +1755,13 @@ app.post('/api/admin/questions', async (req, res, next) => {
     if (!(await hasAdminPermission(userId,'questions.manage'))) return res.status(403).json({ error: 'Acesso restrito à equipe autorizada.' })
     const parsed = z.object({
       subjectId: z.string().uuid().optional(),
-      origin: z.enum(['official','generated']),
+      topic: z.string().trim().min(2).max(160).optional(),
+      origin: z.enum(['official','generated','reference']),
       sourceKey: z.string().max(120).optional(),
+      sourceTitle: z.string().trim().max(240).optional(),
+      sourceDocumentKey: z.string().trim().max(120).optional(),
+      sourcePage: z.number().int().positive().optional(),
+      sourceQuestionNumber: z.number().int().positive().optional(),
       examBoard: z.string().max(120).optional(),
       examYear: z.number().int().min(1900).max(2100).optional(),
       statement: z.string().trim().min(10).max(12000),
@@ -1774,14 +1779,57 @@ app.post('/api/admin/questions', async (req, res, next) => {
       sourceUrl = source.rows[0].source_url
       institution = source.rows[0].institution
     }
+    if (parsed.data.origin === 'reference' && (!parsed.data.sourceTitle || !parsed.data.sourceDocumentKey || !parsed.data.sourceQuestionNumber)) {
+      return res.status(400).json({ error: 'Questões de referência exigem identificação do material e número da questão.' })
+    }
     const result = await db.query(
-      `INSERT INTO question_items(subject_id,origin,institution,exam_board,exam_year,statement,alternatives,answer_key,explanation,source_url,reviewed)
-       VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,TRUE)
-       RETURNING id,origin,statement,created_at AS "createdAt"`,
-      [parsed.data.subjectId??null,parsed.data.origin,institution,parsed.data.examBoard??null,parsed.data.examYear??null,parsed.data.statement,JSON.stringify(parsed.data.alternatives),parsed.data.answerKey,parsed.data.explanation??null,sourceUrl],
+      `INSERT INTO question_items(subject_id,topic,origin,institution,exam_board,exam_year,statement,alternatives,answer_key,explanation,source_url,source_title,source_document_key,source_page,source_question_number,reviewed)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16)
+       RETURNING id,origin,topic,statement,created_at AS "createdAt"`,
+      [parsed.data.subjectId??null,parsed.data.topic??null,parsed.data.origin,institution,parsed.data.examBoard??null,parsed.data.examYear??null,parsed.data.statement,JSON.stringify(parsed.data.alternatives),parsed.data.answerKey,parsed.data.explanation??null,sourceUrl,parsed.data.sourceTitle??null,parsed.data.sourceDocumentKey??null,parsed.data.sourcePage??null,parsed.data.sourceQuestionNumber??null,parsed.data.origin!=='reference'],
     )
     await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'question.published',$2::jsonb)",[userId,JSON.stringify({questionId:result.rows[0].id,origin:parsed.data.origin})])
     return res.status(201).json({ question: result.rows[0] })
+  } catch (error) { next(error) }
+})
+
+app.post('/api/admin/questions/import', async (req, res, next) => {
+  try {
+    const userId = await resolveUserId(req.cookies[cookieName])
+    if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
+    if (!(await hasAdminPermission(userId,'questions.manage'))) return res.status(403).json({ error: 'Acesso restrito à equipe autorizada.' })
+    const schema = z.object({
+      subjectId: z.string().uuid(),
+      topic: z.string().trim().min(2).max(160),
+      sourceTitle: z.string().trim().min(2).max(240),
+      sourceDocumentKey: z.string().trim().min(3).max(120),
+      examBoard: z.string().trim().max(120).optional(),
+      examYear: z.number().int().min(1900).max(2100).optional(),
+      questions: z.array(z.object({
+        sourcePage: z.number().int().positive(),
+        sourceQuestionNumber: z.number().int().positive(),
+        statement: z.string().trim().min(10).max(12000),
+        alternatives: z.array(z.object({key:z.string().trim().min(1).max(8),text:z.string().trim().min(1).max(3000)}).strict()).min(2).max(8),
+        answerKey: z.string().trim().min(1).max(8),
+        explanation: z.string().max(8000).optional(),
+      }).strict()).min(1).max(100),
+    }).strict().safeParse(req.body)
+    if (!schema.success || schema.data.questions.some(q=>!q.alternatives.some(a=>a.key.toLowerCase()===q.answerKey.toLowerCase()))) {
+      return res.status(400).json({ error: 'Lote inválido. Confira categoria, origem, enunciados, alternativas e gabaritos.' })
+    }
+    let inserted=0, duplicates=0
+    for (const q of schema.data.questions) {
+      const result=await db.query(
+        `INSERT INTO question_items(subject_id,topic,origin,exam_board,exam_year,statement,alternatives,answer_key,explanation,source_title,source_document_key,source_page,source_question_number,reviewed)
+         VALUES($1,$2,'reference',$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,FALSE)
+         ON CONFLICT (source_document_key,source_question_number) WHERE source_document_key IS NOT NULL AND source_question_number IS NOT NULL DO NOTHING
+         RETURNING id`,
+        [schema.data.subjectId,schema.data.topic,schema.data.examBoard??null,schema.data.examYear??null,q.statement,JSON.stringify(q.alternatives),q.answerKey,q.explanation??null,schema.data.sourceTitle,schema.data.sourceDocumentKey,q.sourcePage,q.sourceQuestionNumber],
+      )
+      if (result.rowCount) inserted++; else duplicates++
+    }
+    await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'questions.bulk_imported',$2::jsonb)",[userId,JSON.stringify({sourceDocumentKey:schema.data.sourceDocumentKey,topic:schema.data.topic,inserted,duplicates})])
+    return res.status(201).json({ inserted, duplicates, total: schema.data.questions.length, status: 'pending_review' })
   } catch (error) { next(error) }
 })
 
@@ -1791,14 +1839,15 @@ app.get('/api/questions', async (req, res, next) => {
     if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
     const subjectId = typeof req.query.subjectId === 'string' ? req.query.subjectId : null
     const origin = typeof req.query.origin === 'string' ? req.query.origin : null
+    const topic = typeof req.query.topic === 'string' ? req.query.topic : null
     if (subjectId && !z.string().uuid().safeParse(subjectId).success) return res.status(400).json({ error: 'Disciplina inválida.' })
-    if (origin && !['official','generated'].includes(origin)) return res.status(400).json({ error: 'Origem de questão inválida.' })
+    if (origin && !['official','generated','reference'].includes(origin)) return res.status(400).json({ error: 'Origem de questão inválida.' })
     const limit = Math.min(Math.max(Number(req.query.limit || 20), 1), 50)
     const result = await db.query(
-      `SELECT id,subject_id AS "subjectId",origin,institution,exam_board AS "examBoard",exam_year AS "examYear",statement,alternatives,source_url AS "sourceUrl"
-       FROM question_items WHERE (origin='official' OR reviewed=TRUE) AND ($1::uuid IS NULL OR subject_id=$1) AND ($3::varchar IS NULL OR origin=$3)
+      `SELECT id,subject_id AS "subjectId",topic,origin,institution,exam_board AS "examBoard",exam_year AS "examYear",statement,alternatives,source_url AS "sourceUrl",source_title AS "sourceTitle",source_page AS "sourcePage"
+       FROM question_items WHERE (origin='official' OR reviewed=TRUE) AND ($1::uuid IS NULL OR subject_id=$1) AND ($3::varchar IS NULL OR origin=$3) AND ($4::varchar IS NULL OR topic=$4)
        ORDER BY created_at DESC LIMIT $2`,
-      [subjectId,limit,origin],
+      [subjectId,limit,origin,topic],
     )
     return res.json({ questions: result.rows })
   } catch (error) { next(error) }
