@@ -1809,12 +1809,12 @@ app.post('/api/admin/questions/import', async (req, res, next) => {
         sourcePage: z.number().int().positive(),
         sourceQuestionNumber: z.number().int().positive(),
         statement: z.string().trim().min(10).max(12000),
-        alternatives: z.array(z.object({key:z.string().trim().min(1).max(8),text:z.string().trim().min(1).max(3000)}).strict()).min(2).max(8),
-        answerKey: z.string().trim().min(1).max(8),
+        alternatives: z.array(z.object({key:z.string().trim().min(1).max(8),text:z.string().trim().min(1).max(3000)}).strict()).max(8).default([]),
+        answerKey: z.string().trim().min(1).max(8).optional(),
         explanation: z.string().max(8000).optional(),
       }).strict()).min(1).max(100),
     }).strict().safeParse(req.body)
-    if (!schema.success || schema.data.questions.some(q=>!q.alternatives.some(a=>a.key.toLowerCase()===q.answerKey.toLowerCase()))) {
+    if (!schema.success || schema.data.questions.some(q=>q.answerKey && !q.alternatives.some(a=>a.key.toLowerCase()===q.answerKey!.toLowerCase()))) {
       return res.status(400).json({ error: 'Lote inválido. Confira categoria, origem, enunciados, alternativas e gabaritos.' })
     }
     let inserted=0, duplicates=0
@@ -1824,7 +1824,7 @@ app.post('/api/admin/questions/import', async (req, res, next) => {
          VALUES($1,$2,'reference',$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,FALSE)
          ON CONFLICT (source_document_key,source_question_number) WHERE source_document_key IS NOT NULL AND source_question_number IS NOT NULL DO NOTHING
          RETURNING id`,
-        [schema.data.subjectId,schema.data.topic,schema.data.examBoard??null,schema.data.examYear??null,q.statement,JSON.stringify(q.alternatives),q.answerKey,q.explanation??null,schema.data.sourceTitle,schema.data.sourceDocumentKey,q.sourcePage,q.sourceQuestionNumber],
+        [schema.data.subjectId,schema.data.topic,schema.data.examBoard??null,schema.data.examYear??null,q.statement,JSON.stringify(q.alternatives),q.answerKey??null,q.explanation??null,schema.data.sourceTitle,schema.data.sourceDocumentKey,q.sourcePage,q.sourceQuestionNumber],
       )
       if (result.rowCount) inserted++; else duplicates++
     }
