@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
-import { sincoApi, type SinCoUser } from './lib/api'
+import { sincoApi, SinCoApiError, type SinCoUser } from './lib/api'
 
 const AuthDialog = lazy(() => import('./components/AuthDialog'))
 const LearningDialog = lazy(() => import('./components/LearningDialog'))
@@ -179,6 +179,9 @@ export default function App() {
   const [adminPermissions, setAdminPermissions] = useState<string[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [authUser, setAuthUser] = useState<SinCoUser | null>(null)
+  const [authRestoring, setAuthRestoring] = useState(true)
+  const [authRestoreError, setAuthRestoreError] = useState(false)
+  const [authRestoreAttempt, setAuthRestoreAttempt] = useState(0)
   const [plusLaunchDate, setPlusLaunchDate] = useState<string | null>(null)
   const [summary, setSummary] = useState<{minutesThisWeek:number;questionsThisWeek:number;correctThisWeek:number;diaryEntries:number;studyDaysThisWeek:number;achievementsEarned:number}|null>(null)
   const [featuredOpportunities, setFeaturedOpportunities] = useState<Array<{id:string;institution:string;positionTitle:string;state:string|null;educationLevel:string|null;noticeUrl:string|null;sourceUrl:string|null}>>([])
@@ -248,7 +251,21 @@ export default function App() {
       if (backListener) void backListener.remove()
     }
   }, [active, mobileOpen, edictReaderOpen, assistantOpen, questionsOpen, plannerOpen, opportunitiesOpen, favoritesOpen, notificationOpen, adminOpen, alexOpen, performanceOpen, diaryOpen, calendarOpen, libraryOpen, communityOpen, learningMode, authOpen, accountOpen, customizeOpen, notice])
-  useEffect(() => { sincoApi.me().then(({ user }) => { setAuthUser(user); setProfile((p: any) => ({ ...p, displayName: user.displayName, email: user.email })) }).catch(() => setAuthUser(null)) }, [])
+  useEffect(() => {
+    let active = true
+    setAuthRestoring(true)
+    setAuthRestoreError(false)
+    sincoApi.me().then(({ user }) => {
+      if (!active) return
+      setAuthUser(user)
+      setProfile((p: any) => ({ ...p, displayName: user.displayName, email: user.email }))
+    }).catch(error => {
+      if (!active) return
+      if (error instanceof SinCoApiError && error.status === 401) setAuthUser(null)
+      else setAuthRestoreError(true)
+    }).finally(() => { if (active) setAuthRestoring(false) })
+    return () => { active = false }
+  }, [authRestoreAttempt])
   useEffect(() => { if (authUser) sincoApi.dashboardSummary().then(({summary}) => setSummary(summary)).catch(() => setSummary(null)); else setSummary(null) }, [authUser?.id])
   useEffect(() => { sincoApi.opportunities({status:'applications_open'}).then(({opportunities}) => setFeaturedOpportunities(opportunities as unknown as typeof featuredOpportunities)).catch(() => setFeaturedOpportunities([])) }, [])
   useEffect(() => { if (authUser && accountOpen && accountTab === 'privacy') sincoApi.accountSessions().then(({sessions}) => setSessions(sessions)).catch(() => setSessions([])) }, [authUser?.id, accountOpen, accountTab])
@@ -318,6 +335,7 @@ export default function App() {
     <main className="main-area">
       <header className="topbar"><div className="top-left"><button className="icon-btn mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Abrir menu"><Menu size={21}/></button><div className="breadcrumb">SinCo <span>/</span> <strong>{active}</strong></div></div><div className="top-actions"><div className="search-box"><Search size={16}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder={currentModule ? 'Buscar nesta área...' : 'Buscar no SinCo...'} aria-label="Buscar"/></div><button className="icon-btn notification" onClick={() => setNotificationOpen(true)} aria-label="Notificações"><Bell size={19}/>{unreadCount>0 && <span className="notification-count">{unreadCount>9? "9+" : unreadCount}</span>}</button><button className="top-avatar profile-trigger" onClick={() => { setAccountTab('profile'); setAccountOpen(true) }} aria-label="Abrir meu perfil">{(profile.displayName.trim()[0] || 'S').toUpperCase()}</button></div></header>
       {!isOnline && <div className="connection-banner" role="status" aria-live="polite"><WifiOff size={17}/><div><strong>Você está sem conexão com a internet.</strong><span>Recursos que dependem do servidor podem ficar indisponíveis. Verifique sua conexão para continuar sincronizando.</span></div></div>}
+      {authRestoreError && isOnline && <div className="connection-banner auth-restore-banner" role="status" aria-live="polite"><div><strong>Não foi possível confirmar sua sessão.</strong><span>Seus dados de conta não foram carregados. Verifique a conexão com o SinCo e tente novamente.</span><button className="text-button" type="button" disabled={authRestoring} onClick={() => { setAuthRestoreError(false); setAuthRestoreAttempt(value => value + 1) }}>{authRestoring ? 'Verificando...' : 'Tentar novamente'}</button></div></div>}
       <div className="content">
         {active === 'Início' ? <>
           <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> SUA JORNADA COMEÇA AQUI</div><h1>Seu próximo passo começa <em>agora.</em></h1><p className="welcome-sub">Um plano consistente transforma objetivos em conquistas.</p></div><button className="daily-button" onClick={() => navigate('Preparação')}><CalendarDays size={17}/> Meu plano de hoje</button></div>
@@ -355,7 +373,7 @@ export default function App() {
         {questionsOpen && <QuestionPracticeDialog onClose={() => setQuestionsOpen(false)} authenticated={!!authUser} />}
         {opportunitiesOpen && <OpportunityDialog onClose={() => setOpportunitiesOpen(false)} authenticated={!!authUser} />}
         {learningMode && <LearningDialog mode={learningMode} onClose={() => setLearningMode(null)} onSaved={() => { if (authUser) sincoApi.dashboardSummary().then(({summary}) => setSummary(summary)).catch(() => {}) }} />}
-        {authOpen && <AuthDialog onClose={() => setAuthOpen(false)} onAuthenticated={user => { setAuthUser(user); setProfile((p: any) => ({ ...p, displayName: user.displayName, email: user.email })) }} />}
+        {authOpen && <AuthDialog onClose={() => setAuthOpen(false)} onAuthenticated={user => { setAuthRestoreError(false); setAuthUser(user); setProfile((p: any) => ({ ...p, displayName: user.displayName, email: user.email })) }} />}
         </Suspense>
         {accountOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAccountOpen(false)}}><section className="preferences-modal account-modal" role="dialog" aria-modal="true" aria-labelledby="account-title">
           <div className="modal-head"><div><span className="eyebrow">CENTRAL DA CONTA</span><h2 id="account-title">Minha conta</h2></div><button className="icon-btn" onClick={()=>setAccountOpen(false)} aria-label="Fechar"><X size={19}/></button></div>
