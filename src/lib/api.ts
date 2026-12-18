@@ -50,9 +50,11 @@ export const sincoApi = {
   aiConsent: () => request<{ granted: boolean }>('/account/consents/ai'),
   setAiConsent: (granted: boolean) => request<{ granted: boolean }>('/account/consents/ai', { method: 'PUT', body: JSON.stringify({ granted }) }),
   register: (data: { email: string; password: string; displayName: string; acceptedTerms: true; betaInviteToken?: string }) =>
-    request<{ user: SinCoUser }>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+    request<{ user?: SinCoUser; verificationRequired?: boolean; message?: string }>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   login: (data: { email: string; password: string }) =>
     request<{ user: SinCoUser }>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  resendVerification: (email: string) => request<{ message: string }>('/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) }),
+  verifyEmail: (token: string) => request<{ user: SinCoUser }>('/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),
   requestPasswordReset: (email: string) => request<{ message: string }>('/auth/request-password-reset', { method: 'POST', body: JSON.stringify({ email }) }),
   resetPassword: (token: string, password: string) => request<{ message: string }>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }),
   me: () => request<{ user: SinCoUser }>('/auth/me'),
