@@ -1,6 +1,6 @@
 # Termos de Uso do SinCo (minuta para revisão)
 
-**Status:** minuta técnica em elaboração. O SinCo será operado por controlador pessoa física, conforme decisão de 18/12/2026. Não publicar como documento jurídico definitivo sem identificação completa do responsável, canais de contato, regras comerciais e revisão profissional.
+**Status:** minuta técnica em elaboração. O SinCo será operado por **Bruno Eduardo Ribeiro Belote**, na qualidade de controlador pessoa física. Não publicar como documento jurídico definitivo sem canais de contato, regras comerciais e revisão profissional.
 
 ## 1. Sobre a plataforma
 O SinCo é uma plataforma de apoio à organização dos estudos e à consulta de oportunidades de concursos públicos. Recursos, limites e disponibilidade podem variar durante a fase de desenvolvimento.
@@ -24,4 +24,6 @@ Durante desenvolvimento e testes, funcionalidades podem ser alteradas, suspensas
 O tratamento de dados deve seguir a Política de Privacidade, a legislação aplicável e os controles de consentimento apresentados na plataforma.
 
 ## 8. Contato e revisão
-Identificação civil do controlador pessoa física, canal de suporte, foro, regras de cancelamento e demais cláusulas deverão ser preenchidos e revisados antes do lançamento público.
+**Responsável pela operação:** Bruno Eduardo Ribeiro Belote (pessoa física).
+
+Canal de suporte, foro, regras de cancelamento e demais cláusulas deverão ser preenchidos e revisados antes do lançamento público.
