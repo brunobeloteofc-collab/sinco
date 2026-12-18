@@ -10,12 +10,15 @@ export default function AuthDialog({ onClose, onAuthenticated }: Props) {
   const [betaInvitesEnabled, setBetaInvitesEnabled] = useState(false)
   const [betaInviteToken] = useState(() => new URLSearchParams(window.location.search).get('beta_invite') || undefined)
   const [resetToken] = useState(() => new URLSearchParams(window.location.search).get('reset_password') || undefined)
+  const [verifyEmailToken] = useState(() => new URLSearchParams(window.location.search).get('verify_email') || undefined)
+  const [verificationPending, setVerificationPending] = useState(false)
   const canRegister = registrationEnabled || (betaInvitesEnabled && Boolean(betaInviteToken))
   useEffect(() => {
     if (betaInviteToken || resetToken) {
       const cleanUrl = new URL(window.location.href)
       cleanUrl.searchParams.delete('beta_invite')
       cleanUrl.searchParams.delete('reset_password')
+      cleanUrl.searchParams.delete('verify_email')
       window.history.replaceState({}, '', cleanUrl)
     }
     let active = true
@@ -23,7 +26,9 @@ export default function AuthDialog({ onClose, onAuthenticated }: Props) {
       if (!active) return
       setRegistrationEnabled(config.registrationEnabled)
       setBetaInvitesEnabled(config.betaInvitesEnabled)
-      if (resetToken) setMode('reset')
+      if (verifyEmailToken) {
+        sincoApi.verifyEmail(verifyEmailToken).then(result => { if (active) { onAuthenticated(result.user); onClose() } }).catch(cause => { if (active) { setError(cause instanceof Error ? cause.message : 'Não foi possível confirmar seu e-mail.'); setMode('login') } })
+      } else if (resetToken) setMode('reset')
       else if (betaInviteToken && config.betaInvitesEnabled) setMode('register')
     }).catch(() => {})
     return () => { active = false }
@@ -42,8 +47,8 @@ export default function AuthDialog({ onClose, onAuthenticated }: Props) {
           email: form.email, password: form.password, displayName: form.displayName,
           acceptedTerms: true, ...(betaInviteToken ? { betaInviteToken } : {}),
         })
-        onAuthenticated(result.user)
-        onClose()
+        if (result.user) { onAuthenticated(result.user); onClose() }
+        else { setVerificationPending(true); setNotice(result.message || 'Confira seu e-mail para confirmar a conta.'); setMode('login') }
       } else if (mode === 'forgot') {
         const result = await sincoApi.requestPasswordReset(form.email)
         setNotice(result.message)
@@ -78,6 +83,7 @@ export default function AuthDialog({ onClose, onAuthenticated }: Props) {
         {error && <p role="alert" className="auth-error">{error}</p>}
         <div className="modal-actions"><button className="primary-action" type="submit" disabled={busy || (mode === 'register' && (!canRegister || !form.acceptedTerms))}>{busy ? 'Aguarde...' : mode === 'login' ? 'Entrar' : mode === 'register' ? 'Criar conta' : mode === 'forgot' ? 'Enviar instruções' : 'Redefinir senha'}</button></div>
       </form>
+      {verificationPending && mode === 'login' && <button className="text-button" disabled={busy} onClick={async () => { setBusy(true); setError(''); try { const result = await sincoApi.resendVerification(form.email); setNotice(result.message) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível reenviar o link.') } finally { setBusy(false) } }}>Reenviar confirmação de e-mail</button>}
       {mode === 'login' && <button className="text-button" onClick={() => {setMode('forgot');setError('');setNotice('')}}>Esqueci minha senha</button>}
       {canRegister && (mode === 'login' || mode === 'register') && <button className="text-button" onClick={() => {setMode(mode === 'login' ? 'register' : 'login');setError('');setNotice('')}}>{mode === 'login' ? 'Ainda não tem conta? Criar agora' : 'Já tem uma conta? Entrar'}</button>}
       {mode === 'forgot' && <button className="text-button" onClick={() => {setMode('login');setError('');setNotice('')}}>Voltar para entrar</button>}
