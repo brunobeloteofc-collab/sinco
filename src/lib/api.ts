@@ -4,10 +4,31 @@ export type Opportunity = { id: string; status: string; positionTitle: string; i
 
 export type SinCoProfile = SinCoUser & { profileData: { education?: string; interests?: string; region?: string } }
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init, credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...init.headers },
-  })
+  const method = (init.method || 'GET').toUpperCase()
+  const safeToRetry = method === 'GET' || method === 'HEAD'
+  const maxAttempts = safeToRetry ? 3 : 1
+  let response: Response | undefined
+  let lastError: unknown
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      response = await fetch(`${API_URL}${path}`, {
+        ...init, credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...init.headers },
+      })
+      if (safeToRetry && [502, 503, 504].includes(response.status) && attempt < maxAttempts) {
+        await new Promise(resolve => window.setTimeout(resolve, 300 * attempt))
+        continue
+      }
+      break
+    } catch (error) {
+      lastError = error
+      if (!safeToRetry || attempt === maxAttempts || (error instanceof DOMException && error.name === 'AbortError')) throw error
+      await new Promise(resolve => window.setTimeout(resolve, 300 * attempt))
+    }
+  }
+
+  if (!response) throw lastError instanceof Error ? lastError : new Error('Não foi possível conectar ao SinCo. Verifique sua internet e tente novamente.')
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}))
     throw new Error(payload.error || 'Não foi possível concluir a solicitação.')
