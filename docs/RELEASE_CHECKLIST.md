@@ -22,7 +22,8 @@ Este documento separa a conclusão técnica do beta fechado da autorização par
 - [x] Limitação de tentativas de autenticação e validação de origem.
 - [x] Controle de acesso administrativo no servidor.
 - [ ] Testes de integração de cadastro, login, logout, expiração e revogação de sessões.
-- [ ] Verificação de e-mail para cadastro público e recuperação segura de senha.
+- [ ] Verificação de e-mail no cadastro público.
+- [x] API de recuperação de senha com token de uso único, expiração de uma hora e revogação de todas as sessões; entrega do e-mail depende de credenciais do provedor.
 - [x] Convites de beta por token único, vinculados ao e-mail e com expiração de sete dias (ativação operacional ainda bloqueada).
 - [x] Adaptador de e-mail transacional Resend; credenciais e domínio remetente ainda não configurados.
 - [ ] Revisão independente de segurança e teste de abuso/rate limit.
