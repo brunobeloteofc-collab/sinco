@@ -53,7 +53,16 @@ function setCookie(res: express.Response, token: string, expires: Date) {
   res.cookie(cookieName, token, { httpOnly: true, secure: production, sameSite: production ? 'none' : 'lax', expires, path: '/' })
 }
 
-app.get('/api/config', (_req, res) => res.json({ registrationEnabled: publicRegistrationEnabled, betaInvitesEnabled, adminBootstrapEnabled, sincoPlusLaunchDate: process.env.SINCO_PLUS_LAUNCH_DATE || null }))
+app.get('/api/config', async (_req, res) => {
+  let bootstrapAvailable = false
+  if (adminBootstrapEnabled) {
+    try {
+      const existingAdmin = await db.query(\"SELECT 1 FROM user_admin_roles uar JOIN admin_roles ar ON ar.id=uar.role_id WHERE ar.role_key='super_admin' LIMIT 1\")
+      bootstrapAvailable = !existingAdmin.rowCount
+    } catch { bootstrapAvailable = false }
+  }
+  return res.json({ registrationEnabled: publicRegistrationEnabled, betaInvitesEnabled, adminBootstrapEnabled: bootstrapAvailable, sincoPlusLaunchDate: process.env.SINCO_PLUS_LAUNCH_DATE || null })
+})
 
 app.get('/api/health', async (_req, res) => {
   try {
