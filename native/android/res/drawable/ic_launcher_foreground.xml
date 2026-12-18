@@ -11,4 +11,9 @@
     <path android:fillColor="#FFFFFF" android:pathData="M304,238 m-10,0 a10,10 0,1 0,20 0 a10,10 0,1 0,-20 0"/>
     <path android:fillColor="#BD8739" android:pathData="M256,269 L231,305 L281,305 Z"/>
     <path android:strokeColor="#D8BD82" android:strokeWidth="13" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M183,345 Q256,393 329,345"/>
+    <!-- Óculos dourados característicos do Alex. -->
+    <path android:fillColor="#00000000" android:strokeColor="#D8B56F" android:strokeWidth="10" android:pathData="M164,245 C164,215 183,195 207,195 C231,195 250,215 250,245 C250,275 231,295 207,295 C183,295 164,275 164,245 Z M262,245 C262,215 281,195 305,195 C329,195 348,215 348,245 C348,275 329,295 305,295 C281,295 262,275 262,245 Z M250,240 Q256,230 262,240"/>
+    <!-- Gravata-borboleta dourada. -->
+    <path android:fillColor="#D8B56F" android:pathData="M218,326 L256,344 L294,326 L286,365 L256,379 L226,365 Z"/>
+    <path android:fillColor="#F7E7BE" android:pathData="M248,347 A8,8 0,1 0,264 347 A8,8 0,1 0,248 347"/>
 </vector>
