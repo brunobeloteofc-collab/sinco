@@ -20,8 +20,9 @@ const origin = process.env.WEB_ORIGIN || (process.env.NODE_ENV === 'production' 
 const cookieName = process.env.COOKIE_NAME || 'sinco_session'
 const days = Math.min(Math.max(Number(process.env.SESSION_DAYS || 7), 1), 30)
 const production = process.env.NODE_ENV === 'production'
-const publicRegistrationEnabled = !production || process.env.ALLOW_PUBLIC_REGISTRATION === 'true'
-const betaInvitesEnabled = production && process.env.BETA_INVITES_ENABLED === 'true' && process.env.BETA_TERMS_APPROVED === 'true' && process.env.BETA_PRIVACY_APPROVED === 'true' && Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM && process.env.APP_BASE_URL)
+const emailDeliveryConfigured = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM && process.env.APP_BASE_URL)
+const publicRegistrationEnabled = !production || (process.env.ALLOW_PUBLIC_REGISTRATION === 'true' && process.env.PUBLIC_TERMS_APPROVED === 'true' && process.env.PUBLIC_PRIVACY_APPROVED === 'true' && Boolean(process.env.PUBLIC_TERMS_VERSION && process.env.PUBLIC_PRIVACY_VERSION) && emailDeliveryConfigured)
+const betaInvitesEnabled = production && process.env.BETA_INVITES_ENABLED === 'true' && process.env.BETA_TERMS_APPROVED === 'true' && process.env.BETA_PRIVACY_APPROVED === 'true' && Boolean(process.env.BETA_TERMS_VERSION && process.env.BETA_PRIVACY_VERSION) && emailDeliveryConfigured
 const nativeAppOrigins = ['https://localhost', 'capacitor://localhost']
 const allowedOrigins = new Set([origin, process.env.RENDER_EXTERNAL_URL, ...nativeAppOrigins].filter((value): value is string => Boolean(value)))
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) throw new Error('SESSION_SECRET deve conter ao menos 32 caracteres.')
@@ -254,7 +255,7 @@ app.post('/api/auth/register', authLimiter, async (req, res, next) => {
       } else {
         await client.query('INSERT INTO sessions (user_id,token_hash,expires_at,user_agent) VALUES ($1,$2,$3,$4)', [createdUser.id, hashSessionToken(sessionToken!), expires, req.get('user-agent') || null])
       }
-      await client.query("INSERT INTO user_consents(user_id,consent_type,granted,policy_version) VALUES ($1,'terms',TRUE,'draft-1'),($1,'privacy',TRUE,'draft-1')", [createdUser.id])
+      await client.query("INSERT INTO user_consents(user_id,consent_type,granted,policy_version) VALUES ($1,'terms',TRUE,$2),($1,'privacy',TRUE,$3)", [createdUser.id, requiresVerification ? process.env.PUBLIC_TERMS_VERSION! : !publicRegistrationEnabled ? process.env.BETA_TERMS_VERSION! : 'draft-1', requiresVerification ? process.env.PUBLIC_PRIVACY_VERSION! : !publicRegistrationEnabled ? process.env.BETA_PRIVACY_VERSION! : 'draft-1'])
       await client.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES ($1,'account.created',$2::jsonb)", [createdUser.id, JSON.stringify({ access: requiresVerification ? 'public_pending_verification' : publicRegistrationEnabled ? 'public_development' : 'beta_invite' })])
       await client.query('COMMIT')
     } catch (error) {
