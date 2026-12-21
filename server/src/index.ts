@@ -587,20 +587,8 @@ app.post('/api/admin/beta-invites', authLimiter, async (req, res, next) => {
     const baseUrl = process.env.APP_BASE_URL!.replace(/\/$/, '')
     const inviteUrl = new URL('/', baseUrl)
     inviteUrl.searchParams.set('beta_invite', rawToken)
-    try {
-      const delivery = await sendTransactionalEmail({
-        to: parsed.data.email,
-        subject: 'Seu convite para o beta do SinCo',
-        text: `Você recebeu um convite para testar o SinCo. Acesse: ${inviteUrl.toString()}\nEste convite expira em 7 dias e só pode ser usado uma vez.`,
-        html: `<p>Você recebeu um convite individual para participar do beta do <strong>SinCo</strong>.</p><p><a href="${inviteUrl.toString()}">Aceitar convite</a></p><p>O convite expira em 7 dias e só pode ser usado uma vez.</p>`,
-      })
-      await db.query("INSERT INTO email_delivery_events(user_id,event_type,provider,provider_message_id) VALUES($1,'beta_invite_sent','resend',$2)", [adminId, delivery.id])
-      return res.status(201).json({ invite: invite.rows[0] })
-    } catch (emailError) {
-      await db.query('UPDATE beta_invites SET revoked_at=NOW() WHERE id=$1', [invite.rows[0].id])
-      await db.query("INSERT INTO email_delivery_events(user_id,event_type) VALUES($1,'beta_invite_failed')", [adminId]).catch(() => {})
-      throw emailError
-    }
+    await db.query("INSERT INTO email_delivery_events(user_id,event_type) VALUES($1,'beta_invite_link_created')", [adminId]).catch(() => {})
+    return res.status(201).json({ invite: { ...invite.rows[0], inviteUrl: inviteUrl.toString() } })
   } catch (error) { next(error) }
 })
 
