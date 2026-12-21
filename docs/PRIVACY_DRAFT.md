@@ -1,6 +1,6 @@
-# Política de Privacidade do SinCo (minuta para revisão)
+# Política de Privacidade do SinCo — versão provisória do beta fechado
 
-**Status:** minuta técnica em elaboração, ainda sujeita à revisão jurídica e à confirmação dos detalhes operacionais dos fornecedores. **Controlador:** Bruno Eduardo Ribeiro Belote, pessoa física.
+**Status:** versão provisória aprovada pelo responsável para uso exclusivamente no beta fechado em 21/12/2026; não constitui revisão ou validação jurídica profissional. Detalhes operacionais e documentos dos fornecedores ainda devem ser confirmados antes da abertura pública. **Controlador:** Bruno Eduardo Ribeiro Belote, pessoa física.
 
 ## 1. Dados tratados
 A plataforma poderá tratar dados de cadastro, preferências, atividades de estudo, registros do diário, interações com assistentes, dados técnicos de sessão e registros de segurança, conforme os recursos efetivamente utilizados.
