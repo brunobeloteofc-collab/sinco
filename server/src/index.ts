@@ -148,7 +148,12 @@ app.post('/api/assistant/chat', assistantLimiter, async (req, res, next) => {
     return res.json({ answer, model })
   } catch (error) {
     await db.query("INSERT INTO ai_usage(user_id,model,input_characters,status) VALUES($1,$2,$3,'error')",[userId,model,inputCharacters]).catch(()=>{})
-    next(error)
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+      console.error('Tempo limite excedido ao consultar Cloudflare AI:', { model, timeoutMs: 90000 })
+      return res.status(504).json({ error: 'Alex demorou mais que o esperado para responder. Tente novamente; sua pergunta não foi perdida nesta tela.' })
+    }
+    console.error('Falha ao consultar Cloudflare AI:', error instanceof Error ? error.message : 'erro desconhecido')
+    return res.status(502).json({ error: 'Não foi possível concluir a consulta ao serviço de IA. Tente novamente em instantes.' })
   }
 })
 
