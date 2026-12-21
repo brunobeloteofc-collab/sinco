@@ -115,17 +115,34 @@ app.post('/api/assistant/chat', assistantLimiter, async (req, res, next) => {
         ],
         max_tokens: 1200,
       }),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(90000),
     })
-    const payload = await response.json() as { success?: boolean; errors?: Array<{message?:string}>; result?: { response?: string; output?: string } }
-    if (!response.ok || payload.success === false) {
+    const rawPayload = await response.text()
+    let payload: { success?: boolean; errors?: Array<{code?:number;message?:string}>; result?: unknown }
+    try { payload = JSON.parse(rawPayload) as typeof payload }
+    catch {
+      console.error('Cloudflare AI retornou conteúdo não JSON:', response.status, rawPayload.slice(0, 300))
       await db.query("INSERT INTO ai_usage(user_id,model,input_characters,status) VALUES($1,$2,$3,'error')",[userId,model,inputCharacters]).catch(()=>{})
-      return res.status(502).json({ error: 'O serviço de IA não conseguiu responder agora. Tente novamente.' })
+      return res.status(502).json({ error: 'O provedor de IA retornou uma resposta inválida. Tente novamente.' })
     }
-    const answer = payload.result?.response || payload.result?.output
-    if (typeof answer !== 'string' || !answer.trim()) {
+    if (!response.ok || payload.success === false) {
+      const providerError = payload.errors?.map(item => item.message).filter(Boolean).join('; ') || 'sem detalhe informado'
+      console.error('Cloudflare AI recusou a solicitação:', { status: response.status, model, error: providerError })
       await db.query("INSERT INTO ai_usage(user_id,model,input_characters,status) VALUES($1,$2,$3,'error')",[userId,model,inputCharacters]).catch(()=>{})
-      return res.status(502).json({ error: 'A resposta do assistente veio vazia. Tente novamente.' })
+      const message = response.status === 401 || response.status === 403
+        ? 'A conexão do Alex com o provedor de IA está sem autorização. A equipe precisa revisar o token.'
+        : response.status === 429
+          ? 'O provedor de IA atingiu o limite temporário de uso. Aguarde um pouco e tente novamente.'
+          : 'O provedor de IA não conseguiu processar sua pergunta. Tente novamente em instantes.'
+      return res.status(502).json({ error: message })
+    }
+    const result = payload.result as { response?: unknown; output?: unknown; output_text?: unknown; choices?: Array<{message?:{content?:unknown}}> } | string | null | undefined
+    const candidate = typeof result === 'string' ? result : result?.response ?? result?.output ?? result?.output_text ?? result?.choices?.[0]?.message?.content
+    const answer = typeof candidate === 'string' ? candidate : ''
+    if (!answer.trim()) {
+      console.error('Cloudflare AI concluiu sem texto de resposta:', { status: response.status, model, resultType: typeof result, resultKeys: result && typeof result === 'object' ? Object.keys(result) : [] })
+      await db.query("INSERT INTO ai_usage(user_id,model,input_characters,status) VALUES($1,$2,$3,'error')",[userId,model,inputCharacters]).catch(()=>{})
+      return res.status(502).json({ error: 'O modelo de IA não devolveu texto nesta tentativa. Tente novamente; se persistir, a equipe deverá trocar o modelo configurado.' })
     }
     await db.query("INSERT INTO ai_usage(user_id,model,input_characters,output_characters,status) VALUES($1,$2,$3,$4,'success')",[userId,model,inputCharacters,answer.length])
     return res.json({ answer, model })
