@@ -12,6 +12,7 @@ Este plano orienta a abertura controlada do beta. **O beta não é sinônimo de 
 Não alterar `ALLOW_PUBLIC_REGISTRATION` para `true` como atalho para o beta.
 
 ## Decisões operacionais confirmadas
+- Em 21/12/2026, o responsável autorizou o uso provisório dos Termos e da Política de Privacidade atuais exclusivamente para o beta fechado por convite; isso não equivale a validação jurídica profissional nem autoriza cadastro público.
 - Controlador pessoa física: **Bruno Eduardo Ribeiro Belote**.
 - Contato oficial de suporte e privacidade: **brunobeloteofc@gmail.com**.
 - O usuário confirmou que a etapa de configuração/validação de e-mail deve ser considerada concluída para fins do checklist operacional. Permanecem necessários testes de entrega e monitoramento contínuo após mudanças de configuração.
@@ -33,7 +34,7 @@ Não alterar `ALLOW_PUBLIC_REGISTRATION` para `true` como atalho para o beta.
 - [ ] Testes ponta a ponta de convite, recuperação e verificação de e-mail com recebimento confirmado.
 - [ ] Revisão independente de segurança e testes completos em desktop e aparelhos móveis.
 - [ ] Confirmar política de backup/exportação e procedimento de restauração compatível com as limitações dos planos gratuitos.
-- [ ] Revisão jurídica final dos Termos e da Política de Privacidade antes de convidar usuários externos.
+- [x] Responsável autorizou versões provisórias dos Termos e da Política de Privacidade exclusivamente para o beta fechado; revisão jurídica profissional permanece pendente para abertura pública.
 
 ## Configuração operacional no Render
 - Manter `RESEND_API_KEY`, `EMAIL_FROM`, `APP_BASE_URL` e `SINCO_BOOTSTRAP_ADMIN_EMAIL` somente no ambiente seguro do Render.
