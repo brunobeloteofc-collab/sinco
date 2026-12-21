@@ -1,6 +1,6 @@
-# Termos de Uso do SinCo (minuta para revisão)
+# Termos de Uso do SinCo — versão provisória do beta fechado
 
-**Status:** minuta técnica em elaboração, sujeita à revisão jurídica. **Responsável pela operação:** Bruno Eduardo Ribeiro Belote, pessoa física. **Contato:** brunobeloteofc@gmail.com.
+**Status:** versão provisória aprovada pelo responsável para uso exclusivamente no beta fechado em 21/12/2026; não constitui revisão ou validação jurídica profissional e deverá ser revisada antes da abertura pública. **Responsável pela operação:** Bruno Eduardo Ribeiro Belote, pessoa física. **Contato:** brunobeloteofc@gmail.com.
 
 ## 1. Sobre a plataforma
 O SinCo é uma plataforma de apoio à organização dos estudos e à consulta de oportunidades de concursos públicos. Recursos, limites e disponibilidade podem variar durante a fase beta. A plataforma não é órgão público, banca organizadora, curso preparatório oficial ou representante de qualquer entidade responsável por concursos.
@@ -40,4 +40,4 @@ O beta é experimental, restrito a convidados e pode apresentar instabilidade, m
 **Responsável pela operação:** Bruno Eduardo Ribeiro Belote (pessoa física).
 **Suporte e privacidade:** brunobeloteofc@gmail.com
 
-Estes Termos permanecem como minuta e não devem ser apresentados como documento jurídico definitivo antes de revisão profissional. Regras comerciais, cancelamento, foro e demais condições específicas deverão ser revisadas e incluídas antes de qualquer oferta paga.
+Esta versão provisória é aplicável somente ao beta fechado por convite. Não deve ser apresentada como documento jurídico definitivo nem utilizada para abertura pública antes de revisão profissional. Regras comerciais, cancelamento, foro e demais condições específicas deverão ser revisadas e incluídas antes de qualquer oferta paga.
