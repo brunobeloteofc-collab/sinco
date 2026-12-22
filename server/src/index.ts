@@ -939,7 +939,7 @@ app.post('/api/opportunities/:id/apply',async(req,res,next)=>{
     if(inserted.rowCount){
       const extractedDocs=Array.isArray(noticeAnalysis?.documents)?noticeAnalysis.documents:[]
       const docs=extractedDocs.length
-        ?extractedDocs.map((doc:any,index:number)=>[doc.title,doc.condition||'Exigência extraída do edital; confira o trecho citado e as regras de apresentação.',doc.required?'document':'conditional',Boolean(doc.required),index*10+10] as [string,string,string,boolean,number])
+        ?extractedDocs.map((doc:any,index:number)=>[doc.title,(doc.condition?doc.condition+' ':'')+'Evidência no edital: '+doc.evidence+' Confira formato, prazo e condições de apresentação.',doc.required?'document':'conditional',Boolean(doc.required),index*10+10] as [string,string,string,boolean,number])
         :[
           ['Documento oficial de identificação com foto','Confira no edital quais documentos e formatos são aceitos.','document',true,10],
           ['CPF e situação cadastral regular','Separe o comprovante ou documento que contenha o CPF.','document',true,20],
