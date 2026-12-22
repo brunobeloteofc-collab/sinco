@@ -30,6 +30,7 @@ export default function OpportunityDialog({onClose,authenticated}:Props){
  const [detailBusy,setDetailBusy]=useState(false)
  const [actionBusy,setActionBusy]=useState<string|null>(null)
  const [checkBusy,setCheckBusy]=useState<string|null>(null)
+ const [candidateBusy,setCandidateBusy]=useState(false)
  async function load(){
   setBusy(true);setError('')
   try{const result=await sincoApi.opportunities(filters);setItems(result.opportunities)}
@@ -54,6 +55,12 @@ export default function OpportunityDialog({onClose,authenticated}:Props){
   try{const result=await sincoApi.activateApplication(item.id);setMessage(result.notice);await loadPersonal();setTab('tracked');setSelected(result.application.id)}
   catch(e){setError(e instanceof Error?e.message:'Não foi possível ativar seu acompanhamento.')}
   finally{setActionBusy(null)}
+ }
+ async function saveCandidate(application:Application,field:'candidateRegistrationNumber'|'candidateName',value:string){
+  setCandidateBusy(true);setError('')
+  try{const result=await sincoApi.updateApplicationCandidate(String(application.id),{[field]:value.trim()||null});setApplications(current=>current.map(a=>a.id===application.id?{...a,...result.application}:a))}
+  catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar os dados da inscrição.')}
+  finally{setCandidateBusy(false)}
  }
  async function toggleCheck(itemId:string,completed:boolean){
   setCheckBusy(itemId)
@@ -85,6 +92,8 @@ export default function OpportunityDialog({onClose,authenticated}:Props){
    </div>
    {currentApplication&&<div className="application-workspace"><div className="application-workspace-head"><div><span className="eyebrow">CENTRAL DE PREPARAÇÃO</span><h2>{currentApplication.positionTitle}</h2><p>{currentApplication.institution}</p></div><span className="application-status">ACOMPANHANDO</span></div>
     <div className="application-dates"><div><CalendarDays size={17}/><span>Inscrições até<strong>{date(currentApplication.applicationsEndAt)}</strong></span></div><div><Clock3 size={17}/><span>Data da prova<strong>{date(currentApplication.examAt)}</strong></span></div></div>
+    <div className="application-candidate-box"><div><span className="eyebrow">IDENTIFICAÇÃO NA BANCA</span><strong>Dados para conferir listas de resultado</strong><small>Informe o número de inscrição exatamente como aparece no comprovante. Isso ajuda a localizar seu resultado quando a banca publicar uma lista acessível.</small></div><label>Nº de inscrição<input defaultValue={currentApplication.candidateRegistrationNumber||''} disabled={candidateBusy} placeholder="Número informado pela banca" onBlur={e=>{if(e.target.value!==String(currentApplication.candidateRegistrationNumber||''))saveCandidate(currentApplication,'candidateRegistrationNumber',e.target.value)}}/></label><label>Nome na inscrição<input defaultValue={currentApplication.candidateName||''} disabled={candidateBusy} placeholder="Nome conforme cadastro da banca" onBlur={e=>{if(e.target.value!==String(currentApplication.candidateName||''))saveCandidate(currentApplication,'candidateName',e.target.value)}}/></label></div>
+    <div className="application-updates"><div className="application-checklist-head"><div><h3><BellRing size={17}/> Publicações e movimentações</h3><p>Retificações, comunicados e resultados registrados neste acompanhamento.</p></div><span>{(currentApplication.updates||[]).length}</span></div>{(currentApplication.updates||[]).length?(currentApplication.updates||[]).map((u:any)=><article key={u.id} className="application-update"><strong>{u.title}</strong><p>{u.summary}</p><small>Detectado em {date(u.detectedAt)}</small>{safeUrl(u.sourceUrl)&&<a href={safeUrl(u.sourceUrl)!} target="_blank" rel="noreferrer">Conferir publicação oficial <ExternalLink size={12}/></a>}</article>):<p className="application-no-updates">Nenhuma movimentação foi registrada até agora. A checagem automática contínua das fontes oficiais e a análise de retificações ainda precisam ser ativadas.</p>}</div>
     <div className="application-checklist-head"><div><h3><ClipboardCheck size={17}/> Checklist de preparação</h3><p>Marque cada item conforme reunir os documentos.</p></div><span>{(currentApplication.checklist||[]).filter((c:any)=>c.completed).length}/{(currentApplication.checklist||[]).length}</span></div>
     <div className="application-checklist">{(currentApplication.checklist||[]).map((item:any)=><label key={item.id} className={'application-check '+(item.completed?'done':'')}><input type="checkbox" checked={!!item.completed} disabled={checkBusy===item.id} onChange={e=>toggleCheck(item.id,e.target.checked)}/><span><strong>{item.title}</strong><small>{item.description}</small></span>{item.required?<em>Essencial</em>:<em>Se aplicável</em>}</label>)}</div>
     <div className="application-notice"><FileText size={17}/><p><strong>Conferência do edital:</strong> as datas acima foram importadas dos dados cadastrados. O checklist é inicial; requisitos, documentos, horários e eventuais retificações devem ser confirmados no edital e na página oficial da banca. A análise integral do PDF será conectada à IA na próxima etapa.</p></div>
