@@ -13,6 +13,7 @@ import { db } from './db.js'
 import { createSessionToken, hashSessionToken, sessionExpiry } from './security.js'
 import { createAccountActionToken, hashAccountActionToken } from './account-tokens.js'
 import { sendTransactionalEmail } from './email.js'
+import { runOpportunityMonitor, verifyGithubMonitorToken } from './monitor.js'
 
 const app = express()
 const port = Number(process.env.PORT || 4000)
@@ -54,6 +55,17 @@ const credentials = z.object({
 function setCookie(res: express.Response, token: string, expires: Date) {
   res.cookie(cookieName, token, { httpOnly: true, secure: production, sameSite: production ? 'none' : 'lax', expires, path: '/' })
 }
+
+app.post('/api/internal/monitor/opportunities',async(req,res,next)=>{
+  try{
+    const authorization=req.headers.authorization||''
+    const token=authorization.startsWith('Bearer ')?authorization.slice(7):''
+    if(!token||!(await verifyGithubMonitorToken(token)))return res.status(401).json({error:'Token de execução inválido.'})
+    const result=await runOpportunityMonitor()
+    console.log('Monitoramento SinCo concluído:',JSON.stringify(result))
+    return res.json({ok:true,...result})
+  }catch(error){next(error)}
+})
 
 app.get('/api/config', async (_req, res) => {
   let bootstrapAvailable = false
@@ -1788,6 +1800,33 @@ app.get('/api/admin/opportunities', async (req, res, next) => {
     )
     return res.json({ opportunities: result.rows })
   } catch (error) { next(error) }
+})
+
+app.get('/api/admin/opportunity-discoveries',async(req,res,next)=>{
+  try{
+    const userId=await resolveUserId(req.cookies[cookieName])
+    if(!userId)return res.status(401).json({error:'Faça login para continuar.'})
+    if(!(await hasAdminPermission(userId,'opportunities.manage')))return res.status(403).json({error:'Acesso restrito à equipe autorizada.'})
+    const status=typeof req.query.status==='string'&&['pending','approved','rejected','imported'].includes(req.query.status)?req.query.status:'pending'
+    const result=await db.query(`SELECT d.id,d.title,d.canonical_url AS "sourceUrl",d.snippet,d.discovered_at AS "discoveredAt",d.last_seen_at AS "lastSeenAt",s.institution AS "sourceInstitution",s.source_key AS "sourceKey"
+      FROM opportunity_discoveries d JOIN official_sources s ON s.id=d.official_source_id
+      WHERE d.review_status=$1 ORDER BY d.last_seen_at DESC LIMIT 200`,[status])
+    return res.json({discoveries:result.rows})
+  }catch(error){next(error)}
+})
+app.patch('/api/admin/opportunity-discoveries/:id',async(req,res,next)=>{
+  try{
+    const userId=await resolveUserId(req.cookies[cookieName])
+    if(!userId)return res.status(401).json({error:'Faça login para continuar.'})
+    if(!(await hasAdminPermission(userId,'opportunities.manage')))return res.status(403).json({error:'Acesso restrito à equipe autorizada.'})
+    const id=z.string().uuid().safeParse(req.params.id)
+    const parsed=z.object({status:z.enum(['approved','rejected'])}).strict().safeParse(req.body)
+    if(!id.success||!parsed.success)return res.status(400).json({error:'Revisão inválida.'})
+    const result=await db.query(`UPDATE opportunity_discoveries SET review_status=$1,reviewed_by=$2,reviewed_at=NOW() WHERE id=$3 AND review_status='pending' RETURNING id,title,canonical_url AS "sourceUrl",review_status AS status`,[parsed.data.status,userId,id.data])
+    if(!result.rowCount)return res.status(404).json({error:'Descoberta pendente não encontrada.'})
+    await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'opportunity.discovery_reviewed',$2::jsonb)",[userId,JSON.stringify({discoveryId:id.data,status:parsed.data.status})])
+    return res.json({discovery:result.rows[0]})
+  }catch(error){next(error)}
 })
 
 app.post('/api/admin/opportunities', async (req, res, next) => {
