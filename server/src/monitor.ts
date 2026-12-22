@@ -204,6 +204,32 @@ async function mapLimit<T>(items:T[],limit:number,task:(item:T)=>Promise<void>){
     while(true){const index=next++;if(index>=items.length)return;await task(items[index])}
   }))
 }
+async function enrichVerifiedOpportunities(){
+  const pending=(await db.query(`SELECT id,position_title AS "positionTitle",notice_url AS "noticeUrl"
+    FROM opportunities WHERE verified_at IS NOT NULL AND notice_url IS NOT NULL
+      AND (edital_analysis IS NULL OR edital_analysis='{}'::jsonb)
+    ORDER BY verified_at DESC LIMIT 10`)).rows
+  let enriched=0,errors=0
+  await mapLimit(pending,2,async item=>{
+    try{
+      const analysis=await analyzeOfficialNotice(item.noticeUrl,item.positionTitle)
+      if(!analysis)return
+      const requirements=Array.isArray(analysis.requirements)?analysis.requirements.map((x:any)=>x.text).filter(Boolean).join('\n').slice(0,12000):null
+      const stages=Array.isArray(analysis.selectionStages)?analysis.selectionStages.join(' · ').slice(0,12000):null
+      await db.query(`UPDATE opportunities SET
+        education_level=COALESCE(education_level,$2),salary_text=COALESCE(salary_text,$3),
+        workload_hours=COALESCE(workload_hours,$4),vacancies=COALESCE(vacancies,$5),
+        job_description=COALESCE(job_description,$6),job_activities=COALESCE(job_activities,$7),
+        requirements=COALESCE(requirements,$8),benefits=COALESCE(benefits,$9),
+        selection_stages=COALESCE(selection_stages,$10),edital_analysis=$11::jsonb,
+        verification_note=CASE WHEN COALESCE(verification_note,'')='' THEN 'Dados complementares extraídos automaticamente do edital; confira as evidências e o documento original.' ELSE verification_note||' · Dados complementares extraídos por IA; confira o edital original.' END,
+        updated_at=NOW() WHERE id=$1`,[item.id,analysis.educationLevel||null,analysis.salaryText||null,analysis.workloadHours||null,analysis.vacancies||null,analysis.summary||null,analysis.jobActivities||null,requirements,analysis.benefits||null,stages,JSON.stringify(analysis)])
+      enriched++
+    }catch(error){errors++;console.warn('Falha ao enriquecer edital existente:',item.id,String(error).slice(0,160))}
+  })
+  return {enriched,errors}
+}
+
 export async function runOpportunityMonitor(){
   const sources=(await db.query(`SELECT id,source_key AS "sourceKey",institution,source_url AS "sourceUrl",source_type AS "sourceType"
     FROM official_sources WHERE active=TRUE AND source_type='exam_board' ORDER BY institution`)).rows as Source[]
@@ -214,6 +240,7 @@ export async function runOpportunityMonitor(){
       AND (a.id IS NOT NULL OR f.user_id IS NOT NULL)
     ORDER BY o.institution,o.position_title LIMIT 250`)).rows as Target[]
   let checked=0,changed=0,updates=0,discovered=0,errors=0
+  const enrichment=await enrichVerifiedOpportunities().catch(error=>{console.warn('Enriquecimento de editais falhou:',String(error).slice(0,180));return {enriched:0,errors:1}})
   await mapLimit(sources,4,async source=>{
     try{discovered+=await discoverLinks(source,'Links oficiais encontrados na página da banca.')}catch(e){errors++;console.warn('Falha ao descobrir links',source.sourceKey,String(e).slice(0,160))}
     await db.query('UPDATE official_sources SET last_checked_at=NOW() WHERE id=$1',[source.id]).catch(e=>{errors++;console.warn('Falha ao registrar checagem da banca',source.sourceKey,String(e).slice(0,120))})
@@ -242,7 +269,7 @@ export async function runOpportunityMonitor(){
       }catch(e){errors++;console.warn('Falha ao monitorar concurso',target.id,String(e).slice(0,180))}
     }
   })
-  return {sourcesChecked:sources.length,opportunitiesMonitored:targets.length,documentsChecked:checked,changesDetected:changed,notificationsCreated:updates,newDiscoveries:discovered,errors,completedAt:new Date().toISOString()}
+  return {sourcesChecked:sources.length,opportunitiesMonitored:targets.length,documentsChecked:checked,changesDetected:changed,notificationsCreated:updates,newDiscoveries:discovered,opportunitiesEnriched:enrichment.enriched,errors:errors+enrichment.errors,completedAt:new Date().toISOString()}
 }
 
 export async function verifyGithubMonitorToken(token:string){
