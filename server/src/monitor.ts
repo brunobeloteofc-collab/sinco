@@ -181,7 +181,7 @@ export async function analyzeOfficialNotice(url:string,title:string){
   if(fetched&&fetched.status===200&&!fetched.contentType.includes('pdf')){const pdf=await findOfficialPdf(url);if(pdf)fetched=pdf}
   if(!fetched||fetched.status!==200||fetched.text.length<500)return null
   const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN,model=process.env.CLOUDFLARE_TEXT_MODEL
-  if(!account||!token||!model)return {mode:'document_read',sourceUrl:url,checkedAt:new Date().toISOString(),extractionStatus:'ai_unavailable',textExcerpt:fetched.text.slice(0,9000)}
+  if(!account||!token||!model)return {mode:'document_read',sourceUrl:fetched.url,checkedAt:new Date().toISOString(),extractionStatus:'ai_unavailable',textExcerpt:fetched.text.slice(0,9000)}
   const response=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({messages:[
     {role:'system',content:'Você é um extrator de informações de editais de concursos públicos brasileiros. Use exclusivamente o texto fornecido. Não deduza nem complete lacunas. Responda APENAS JSON válido, sem Markdown, no formato: {"summary":string,"educationLevel":string|null,"educationEvidence":string|null,"benefits":string|null,"benefitsEvidence":string|null,"salaryText":string|null,"salaryEvidence":string|null,"workloadHours":number|null,"workloadEvidence":string|null,"vacancies":string|null,"vacanciesEvidence":string|null,"jobActivities":string|null,"activitiesEvidence":string|null,"requirements":[{"text":string,"evidence":string}],"documents":[{"title":string,"required":boolean,"condition":string|null,"evidence":string}],"dates":[{"label":string,"date":"YYYY-MM-DD","kind":"application_start|application_end|exam|fee|result|other","evidence":string}],"selectionStages":[{"text":string,"evidence":string}]}. Em cada campo, inclua somente dado expresso no edital e evidência literal curta copiada do texto. Se não encontrar, use null ou array vazio. Não confunda publicação com prazo de inscrição. Datas devem ser datas completas do ano indicado.'},
     {role:'user',content:`Concurso: ${title}\nDocumento oficial extraído:\n${fetched.text.slice(0,18000)}`}
@@ -212,7 +212,7 @@ export async function analyzeOfficialNotice(url:string,title:string){
   const workloadEvidence=evidenceOk(parsed.workloadEvidence)?parsed.workloadEvidence:null
   const vacanciesEvidence=evidenceOk(parsed.vacanciesEvidence)?parsed.vacanciesEvidence:null
   const activitiesEvidence=evidenceOk(parsed.activitiesEvidence)?parsed.activitiesEvidence:null
-  return {mode:'ai_extracted',sourceUrl:url,checkedAt:new Date().toISOString(),extractionStatus:'needs_confirmation',
+  return {mode:'ai_extracted',sourceUrl:fetched.url,checkedAt:new Date().toISOString(),extractionStatus:'needs_confirmation',
     summary:typeof parsed.summary==='string'?parsed.summary.slice(0,1800):'Edital lido. Confira os itens extraídos abaixo.',
     educationLevel:educationEvidence&&typeof parsed.educationLevel==='string'?parsed.educationLevel.slice(0,80):null,
     benefits:benefitsEvidence&&typeof parsed.benefits==='string'?parsed.benefits.slice(0,6000):null,
