@@ -179,6 +179,20 @@ async function findOfficialPdf(pageUrl:string,depth=0,visited=new Set<string>())
   return null
 }
 function normalizeForMatch(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase()}
+function editalEvidenceWindows(text:string,maxChars=30000){
+  if(text.length<=maxChars)return text
+  const terms=/remunera[cç][aã]o|vencimento|sal[aá]rio|subs[ií]dio|benef[ií]cio|atribui[cç][oõ]es|descri[cç][aã]o sum[aá]ria|jornada|carga hor[aá]ria|requisito|escolaridade|inscri[cç][aã]o|taxa|prova objetiva|prova discursiva|avalia[cç][aã]o|documentos|posse|investidura|vagas/gi
+  const ranges:Array<[number,number]>=[[0,Math.min(7000,text.length)],[Math.max(0,text.length-3500),text.length]]
+  let match:RegExpExecArray|null
+  while((match=terms.exec(text))!==null&&ranges.length<45){
+    const start=Math.max(0,match.index-650),end=Math.min(text.length,match.index+1250)
+    if(!ranges.some(([a,b])=>start<=b&&end>=a))ranges.push([start,end])
+  }
+  ranges.sort((a,b)=>a[0]-b[0])
+  let output=''
+  for(const [start,end] of ranges){const piece=text.slice(start,end);if(output.length+piece.length>maxChars)continue;output+=`\n[trecho do edital]\n${piece}\n`}
+  return output.slice(0,maxChars)
+}
 export async function analyzeOfficialNotice(url:string,title:string){
   let fetched=await fetchOfficial(url)
   if(fetched&&fetched.status===200&&!fetched.contentType.includes('pdf')){const pdf=await findOfficialPdf(url);if(pdf)fetched=pdf}
@@ -187,8 +201,8 @@ export async function analyzeOfficialNotice(url:string,title:string){
   if(!account||!token||!model)return {mode:'document_read',sourceUrl:fetched.url,checkedAt:new Date().toISOString(),extractionStatus:'ai_unavailable',textExcerpt:fetched.text.slice(0,9000)}
   const response=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({messages:[
     {role:'system',content:'Você é um extrator de informações de editais de concursos públicos brasileiros. Use exclusivamente o texto fornecido. Não deduza nem complete lacunas. Responda APENAS JSON válido, sem Markdown, no formato: {"summary":string,"educationLevel":string|null,"educationEvidence":string|null,"benefits":string|null,"benefitsEvidence":string|null,"salaryText":string|null,"salaryEvidence":string|null,"workloadHours":number|null,"workloadEvidence":string|null,"vacancies":string|null,"vacanciesEvidence":string|null,"jobActivities":string|null,"activitiesEvidence":string|null,"requirements":[{"text":string,"evidence":string}],"documents":[{"title":string,"required":boolean,"condition":string|null,"evidence":string}],"dates":[{"label":string,"date":"YYYY-MM-DD","kind":"application_start|application_end|exam|fee|result|other","evidence":string}],"selectionStages":[{"text":string,"evidence":string}]}. Em cada campo, inclua somente dado expresso no edital e evidência literal curta copiada do texto. Se não encontrar, use null ou array vazio. Não confunda publicação com prazo de inscrição. Datas devem ser datas completas do ano indicado.'},
-    {role:'user',content:`Concurso: ${title}\nDocumento oficial extraído:\n${fetched.text.slice(0,18000)}`}
-  ],chat_template_kwargs:{enable_thinking:false},max_tokens:1600}),signal:AbortSignal.timeout(60000)})
+    {role:'user',content:`Concurso: ${title}\nDocumento oficial extraído (trechos selecionados ao longo de todo o documento):\n${editalEvidenceWindows(fetched.text)}`}
+  ],chat_template_kwargs:{enable_thinking:false},max_tokens:2600}),signal:AbortSignal.timeout(60000)})
   const payload:any=await response.json()
   if(!response.ok||payload.success===false){
     const providerError=payload.errors?.map((item:any)=>item.message).filter(Boolean).join('; ')||'sem detalhe informado'
@@ -248,7 +262,7 @@ async function enrichVerifiedOpportunities(){
       const analysis=await analyzeOfficialNotice(item.noticeUrl,item.positionTitle)
       if(!analysis){console.warn('Edital sem texto extraível:',item.id);return}
       const requirements=Array.isArray(analysis.requirements)?analysis.requirements.map((x:any)=>x.text).filter(Boolean).join('\n').slice(0,12000):null
-      const stages=Array.isArray(analysis.selectionStages)?analysis.selectionStages.join(' · ').slice(0,12000):null
+      const stages=Array.isArray(analysis.selectionStages)?analysis.selectionStages.map((x:any)=>typeof x==='string'?x:x?.text).filter(Boolean).join(' · ').slice(0,12000):null
       await db.query(`UPDATE opportunities SET
         education_level=COALESCE(education_level,$2),salary_text=COALESCE(salary_text,$3),
         workload_hours=COALESCE(workload_hours,$4),vacancies=COALESCE(vacancies,$5),
