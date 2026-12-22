@@ -928,6 +928,7 @@ app.post('/api/opportunities/:id/apply',async(req,res,next)=>{
       FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL`,[parsed.data])
     if(!opportunity.rows[0])return res.status(404).json({error:'Concurso não encontrado ou ainda não verificado.'})
     const item=opportunity.rows[0]
+    let calendarDatesAdded=0
     let noticeAnalysis:any=item.editalAnalysis&&Object.keys(item.editalAnalysis).length?item.editalAnalysis:null
     if(!noticeAnalysis&&item.noticeUrl){try{noticeAnalysis=await analyzeOfficialNotice(item.noticeUrl,item.positionTitle)}catch(error){console.warn('Análise automática do edital falhou:',String(error).slice(0,180))}}
     await client.query('BEGIN')
@@ -961,6 +962,7 @@ app.post('/api/opportunities/:id/apply',async(req,res,next)=>{
         item.applicationsEndAt?{title:'Encerramento das inscrições — '+item.positionTitle,description:'Prazo informado no cadastro do edital. Confirme horário e fuso na página oficial.',eventType:'deadline',date:item.applicationsEndAt}:null,
         item.examAt?{title:'Prova — '+item.positionTitle,description:item.institution+' · Confira local e horário no cartão de convocação.',eventType:'exam',date:item.examAt}:null
       ].filter(Boolean)) as Array<{title:string;description:string;eventType:'deadline'|'exam';date:string}>
+      calendarDatesAdded=dates.length
       for(const event of dates){
         await client.query(`INSERT INTO user_calendar_events(user_id,title,description,event_type,starts_at,all_day)
           VALUES($1,$2,$3,$4,$5,TRUE) ON CONFLICT DO NOTHING`,[userId,event.title,event.description,event.eventType,event.date])
@@ -973,7 +975,7 @@ app.post('/api/opportunities/:id/apply',async(req,res,next)=>{
     const checklist=await db.query(`SELECT id,title,description,category,required,completed FROM user_application_checklist WHERE application_id=$1 ORDER BY sort_order`,[application.id])
     const analysisCompleted=noticeAnalysis?.mode==='ai_extracted'||noticeAnalysis?.mode==='document_read'
     const noticeMessage=analysisCompleted?'Acompanhamento ativado. O SinCo extraiu informações do documento oficial e preparou checklist e agenda. Confira cada evidência e os horários na publicação original; a extração automática pode falhar.':'Acompanhamento ativado, mas a leitura integral do edital não foi concluída. O checklist básico foi criado e inclui a conferência manual do cronograma. Consulte a fonte oficial antes de cumprir qualquer prazo.'
-    return res.status(inserted.rowCount?201:200).json({application:{id:application.id,opportunityId:parsed.data,alreadyTracked:!inserted.rowCount,checklist:checklist.rows,calendarDatesAdded:inserted.rowCount?dates.length:0,editalAnalysisStatus:analysisCompleted?'extracted':'needs_confirmation',officialNoticeUrl:item.noticeUrl},notice:noticeMessage})
+    return res.status(inserted.rowCount?201:200).json({application:{id:application.id,opportunityId:parsed.data,alreadyTracked:!inserted.rowCount,checklist:checklist.rows,calendarDatesAdded:inserted.rowCount?calendarDatesAdded:0,editalAnalysisStatus:analysisCompleted?'extracted':'needs_confirmation',officialNoticeUrl:item.noticeUrl},notice:noticeMessage})
   }catch(error){await client.query('ROLLBACK').catch(()=>{});next(error)}
   finally{client.release()}
 })
