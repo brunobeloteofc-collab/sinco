@@ -204,6 +204,7 @@ async function mapLimit<T>(items:T[],limit:number,task:(item:T)=>Promise<void>){
     while(true){const index=next++;if(index>=items.length)return;await task(items[index])}
   }))
 }
+// Fill missing salary, duties, benefits and dates for already validated catalog entries.
 async function enrichVerifiedOpportunities(){
   const pending=(await db.query(`SELECT id,position_title AS "positionTitle",notice_url AS "noticeUrl"
     FROM opportunities WHERE verified_at IS NOT NULL AND notice_url IS NOT NULL
