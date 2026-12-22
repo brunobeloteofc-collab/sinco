@@ -134,9 +134,32 @@ async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:st
   }
   return count
 }
+async function findOfficialPdf(pageUrl:string){
+  try{
+    const page=new URL(pageUrl)
+    const response=await fetch(pageUrl,{headers:{'user-agent':USER_AGENT,'accept':'text/html'},signal:AbortSignal.timeout(REQUEST_TIMEOUT)})
+    if(!response.ok)return null
+    const html=(await response.text()).slice(0,2_000_000)
+    const links=[...html.matchAll(/<a\\b[^>]*href\\s*=\\s*["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+    for(const match of links){
+      const raw=match[1]
+      const url=canonical(raw,pageUrl)
+      if(!url)continue
+      const parsed=new URL(url)
+      if(parsed.hostname!==page.hostname)continue
+      const label=htmlText(match[2]).toLowerCase()
+      if(/\\.pdf(?:$|[?#])|pdf=/.test(url.toLowerCase())||/edital|abertura|retifica[cç][aã]o|convoca[cç][aã]o/.test(label)){
+        const candidate=await fetchOfficial(url)
+        if(candidate&&candidate.status===200&&(candidate.contentType.includes('pdf')||url.toLowerCase().includes('.pdf'))&&candidate.text.length>500)return candidate
+      }
+    }
+  }catch(error){console.warn('Não foi possível localizar PDF do edital:',String(error).slice(0,140))}
+  return null
+}
 function normalizeForMatch(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase()}
 export async function analyzeOfficialNotice(url:string,title:string){
-  const fetched=await fetchOfficial(url)
+  let fetched=await fetchOfficial(url)
+  if(fetched&&fetched.status===200&&!fetched.contentType.includes('pdf')){const pdf=await findOfficialPdf(url);if(pdf)fetched=pdf}
   if(!fetched||fetched.status!==200||fetched.text.length<500)return null
   const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN,model=process.env.CLOUDFLARE_TEXT_MODEL
   if(!account||!token||!model)return {mode:'document_read',sourceUrl:url,checkedAt:new Date().toISOString(),extractionStatus:'ai_unavailable',textExcerpt:fetched.text.slice(0,9000)}
