@@ -1,5 +1,6 @@
 import { createHash, createPublicKey, verify as verifySignature } from 'node:crypto'
 import { db } from './db.js'
+import { sendTransactionalEmail } from './email.js'
 
 const MAX_BYTES = 8 * 1024 * 1024
 const REQUEST_TIMEOUT = 20000
@@ -120,6 +121,13 @@ async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:st
       VALUES($1,$2,$3,$4,$5,$6::jsonb)`,[app.id,kind,finalTitle,personalSummary,sourceUrl,JSON.stringify({contentHash,automated:true,needsOfficialConfirmation:true,candidateMatched:matchedName,detectedRank,matchedStatus})])
     await db.query(`INSERT INTO user_notifications(user_id,category,title,body,target_url)
       VALUES($1,'opportunities',$2,$3,$4)`,[app.user_id,finalTitle,`${target.positionTitle} — ${personalSummary}`,sourceUrl])
+    const preferences=await db.query('SELECT channels,categories,frequency FROM notification_preferences WHERE user_id=$1',[app.user_id])
+    const prefs=preferences.rows[0]
+    if(app.email&&prefs?.channels?.email===true&&prefs?.categories?.opportunities!==false&&prefs?.frequency==='immediate'&&process.env.RESEND_API_KEY&&process.env.EMAIL_FROM){
+      const safeTitle=finalTitle.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch))
+      const safeSummary=personalSummary.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch))
+      await sendTransactionalEmail({to:app.email,subject:`SinCo: ${finalTitle} — ${target.positionTitle}`,html:`<p>Olá, ${app.display_name||'concurseiro'}!</p><p>O Alex identificou uma atualização no concurso <strong>${safeTitle}</strong>.</p><p>${safeSummary}</p><p><a href="${sourceUrl}">Conferir a publicação oficial</a></p>`,text:`Olá, ${app.display_name||'concurseiro'}! O Alex identificou: ${finalTitle}. ${personalSummary} Fonte oficial: ${sourceUrl}`}).catch(error=>console.warn('E-mail de atualização não enviado:',String(error).slice(0,160)))
+    }
     count++
   }
   return count
