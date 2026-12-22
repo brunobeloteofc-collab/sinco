@@ -151,13 +151,15 @@ async function findOfficialPdf(pageUrl:string,depth=0,visited=new Set<string>())
     if(!response.ok)return null
     const html=(await response.text()).slice(0,2_000_000)
     const links=[...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+    const priority=(match:RegExpMatchArray)=>{const label=htmlText(match[2]).toLowerCase();return /edital.*(abertura|atualizado)|edital\s*(n[º°o.]*)?\s*\d/.test(label)?0:/edital/.test(label)?1:/retifica[cç][aã]o/.test(label)?2:/resultado|gabarito/.test(label)?3:4}
+    links.sort((a,b)=>priority(a)-priority(b))
     const followPages:string[]=[]
     for(const match of links){
       const url=canonical(match[1],pageUrl)
       if(!url)continue
       const parsed=new URL(url)
       const sameDomain=sameOfficialDomain(parsed.hostname,page.hostname)
-      const knownAlias=page.hostname.endsWith('institutomais.org.br')&&parsed.hostname.endsWith('imais.org.br')
+      const knownAlias=(page.hostname.endsWith('institutomais.org.br')&&parsed.hostname.endsWith('imais.org.br'))||(page.hostname.endsWith('imais.org.br')&&parsed.hostname==='imais2023.blob.core.windows.net')
       if(!sameDomain&&!knownAlias)continue
       const label=htmlText(match[2]).toLowerCase()
       const looksPdf=/\.pdf(?:$|[?#])|pdf=/.test(url.toLowerCase())
