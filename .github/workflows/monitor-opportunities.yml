@@ -15,7 +15,7 @@ permissions:
   id-token: write
 concurrency:
   group: sinco-opportunity-monitor
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   monitor:
     runs-on: ubuntu-latest
