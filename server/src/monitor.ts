@@ -14,6 +14,10 @@ function htmlText(html:string) {
   const decoded=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,' ').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,' ').replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_m,n)=>String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi,(_m,n)=>String.fromCodePoint(parseInt(n,16)))
   return clean(decoded)
 }
+function sameOfficialDomain(a:string,b:string){
+  const x=a.toLowerCase(),y=b.toLowerCase()
+  return x===y||x.endsWith('.'+y)||y.endsWith('.'+x)
+}
 function canonical(raw:string,base:string) {
   try { const u=new URL(raw,base); if(u.protocol!=='https:')return null;u.hash='';['utm_source','utm_medium','utm_campaign','fbclid','gclid'].forEach(k=>u.searchParams.delete(k));return u.toString() } catch{return null}
 }
@@ -21,7 +25,7 @@ async function fetchOfficial(url:string):Promise<Fetched|null>{
   const parsed=new URL(url); if(parsed.protocol!=='https:')return null
   const response=await fetch(url,{redirect:'follow',headers:{'user-agent':USER_AGENT,'accept':'text/html,application/pdf,application/xhtml+xml,*/*;q=0.5'},signal:AbortSignal.timeout(REQUEST_TIMEOUT)})
   const finalUrl=new URL(response.url)
-  if(finalUrl.protocol!=='https:'||finalUrl.hostname!==parsed.hostname)return null
+  if(finalUrl.protocol!=='https:'||!sameOfficialDomain(finalUrl.hostname,parsed.hostname))return null
   if(!response.ok)return {url:response.url,status:response.status,text:'',excerpt:'',etag:response.headers.get('etag'),lastModified:response.headers.get('last-modified'),hash:hash('http:'+response.status),contentType:response.headers.get('content-type')||''}
   const length=Number(response.headers.get('content-length')||0);if(length>MAX_BYTES)return null
   const buffer=Buffer.from(await response.arrayBuffer());if(buffer.byteLength>MAX_BYTES)return null
@@ -138,24 +142,35 @@ async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:st
   }
   return count
 }
-async function findOfficialPdf(pageUrl:string){
+async function findOfficialPdf(pageUrl:string,depth=0,visited=new Set<string>()):Promise<Fetched|null>{
+  if(depth>2||visited.has(pageUrl))return null
+  visited.add(pageUrl)
   try{
     const page=new URL(pageUrl)
     const response=await fetch(pageUrl,{headers:{'user-agent':USER_AGENT,'accept':'text/html'},signal:AbortSignal.timeout(REQUEST_TIMEOUT)})
     if(!response.ok)return null
     const html=(await response.text()).slice(0,2_000_000)
     const links=[...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+    const followPages:string[]=[]
     for(const match of links){
-      const raw=match[1]
-      const url=canonical(raw,pageUrl)
+      const url=canonical(match[1],pageUrl)
       if(!url)continue
       const parsed=new URL(url)
-      if(parsed.hostname!==page.hostname)continue
+      const sameDomain=sameOfficialDomain(parsed.hostname,page.hostname)
+      const knownAlias=page.hostname.endsWith('institutomais.org.br')&&parsed.hostname.endsWith('imais.org.br')
+      if(!sameDomain&&!knownAlias)continue
       const label=htmlText(match[2]).toLowerCase()
-      if(/\.pdf(?:$|[?#])|pdf=/.test(url.toLowerCase())||/edital|abertura|retifica[cç][aã]o|convoca[cç][aã]o/.test(label)){
+      const looksPdf=/\.pdf(?:$|[?#])|pdf=/.test(url.toLowerCase())
+      if(looksPdf||/edital|abertura|retifica[cç][aã]o|convoca[cç][aã]o/.test(label)){
         const candidate=await fetchOfficial(url)
-        if(candidate&&candidate.status===200&&(candidate.contentType.includes('pdf')||url.toLowerCase().includes('.pdf'))&&candidate.text.length>500)return candidate
+        if(candidate&&candidate.status===200&&candidate.contentType.includes('pdf')&&candidate.text.length>500)return candidate
+      }else if(depth<2&&(/clique aqui|acessar concurso|página do concurso|pagina do concurso|documentos|arquivos/.test(label)||knownAlias)){
+        followPages.push(url)
       }
+    }
+    for(const next of followPages){
+      const candidate=await findOfficialPdf(next,depth+1,visited)
+      if(candidate)return candidate
     }
   }catch(error){console.warn('Não foi possível localizar PDF do edital:',String(error).slice(0,140))}
   return null
