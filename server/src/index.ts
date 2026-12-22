@@ -812,6 +812,7 @@ app.get('/api/opportunities', async (req, res, next) => {
         applications_end_at AS "applicationsEndAt",exam_at AS "examAt",verified_at AS "verifiedAt"
        FROM opportunities
        WHERE verified_at IS NOT NULL
+         AND (status <> 'applications_open' OR applications_end_at IS NULL OR applications_end_at >= NOW())
          AND ($1::varchar IS NULL OR status=$1)
          AND ($2::char(2) IS NULL OR state_code=$2)
          AND ($3::text IS NULL OR institution ILIKE '%'||$3||'%' OR position_title ILIKE '%'||$3||'%')
