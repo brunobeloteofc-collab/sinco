@@ -58,8 +58,9 @@ async function summarize(oldText:string,newText:string,kind:string,title:string)
         {role:'user',content:`Concurso: ${title}\nTipo provável: ${kind}\nVERSÃO ANTERIOR:\n${oldText.slice(0,5000)}\nVERSÃO ATUAL:\n${newText.slice(0,5000)}`}
       ],max_tokens:450}),signal:AbortSignal.timeout(25000)})
       const payload:any=await response.json();const result=payload?.result
-      const answer=typeof result?.response==='string'?result.response:typeof result?.output_text==='string'?result.output_text:null
-      if(response.ok&&payload.success&&answer?.trim())return answer.trim().slice(0,1600)
+      const candidate=typeof result==='string'?result:result?.response??result?.output??result?.output_text??result?.choices?.[0]?.message?.content
+      const answer=typeof candidate==='string'?candidate:''
+      if(response.ok&&payload.success!==false&&answer.trim())return answer.trim().slice(0,1600)
     }catch(error){console.warn('Resumo IA indisponível:',String(error).slice(0,160))}
   }
   return kind==='correction'?'O conteúdo da página ou do edital foi alterado. Confira a retificação oficial, compare os itens modificados e verifique se houve mudança em requisitos, prazos, provas ou documentação.':
