@@ -84,7 +84,7 @@ async function discoverLinks(source:Source,htmlExcerpt:string){
   return added
 }
 async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:string,contentHash:string){
-  const apps=await db.query(`SELECT a.id,a.user_id,u.email,u.display_name
+  const apps=await db.query(`SELECT a.id,a.user_id,u.email,u.display_name,a.candidate_registration_number AS "candidateRegistrationNumber",a.candidate_name AS "candidateName"
     FROM user_applications a JOIN users u ON u.id=a.user_id
     WHERE a.opportunity_id=$1 AND a.status NOT IN ('withdrawn','rejected')`,[target.id])
   let count=0
@@ -92,10 +92,34 @@ async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:st
     const duplicate=await db.query(`SELECT 1 FROM user_application_updates WHERE application_id=$1 AND metadata->>'contentHash'=$2 LIMIT 1`,[app.id,contentHash])
     if(duplicate.rowCount)continue
     const title=kind==='correction'?'Retificação detectada':kind==='approval_list'?'Possível lista de aprovados publicada':kind==='result_published'?'Publicação de resultado detectada':kind==='schedule_changed'?'Alteração de cronograma detectada':'Atualização em publicação oficial'
+    let personalSummary=summary,matchedName=false,detectedRank:number|null=null,matchedStatus:'approved'|'rejected'|null=null
+    if(['approval_list','result_published'].includes(kind)){
+      const fullText=(await db.query('SELECT content_excerpt FROM opportunity_monitor_snapshots WHERE opportunity_id=$1 AND source_url=$2',[target.id,sourceUrl])).rows[0]?.content_excerpt||''
+      const hay=fullText.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()
+      const candidates=[app.candidateRegistrationNumber,app.candidateName].filter((v:any)=>typeof v==='string'&&v.trim().length>=4)
+      for(const candidate of candidates){
+        const needle=String(candidate).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()
+        const at=hay.indexOf(needle)
+        if(at>=0){
+          matchedName=true
+          const context=hay.slice(Math.max(0,at-180),Math.min(hay.length,at+needle.length+180))
+          const rankMatch=context.match(/(?:classificacao|posicao|colocacao|ordem)\\D{0,24}(\\d{1,5})/)
+          if(rankMatch)detectedRank=Number(rankMatch[1])
+          if(/\\baprovad[oa]s?\\b/.test(context))matchedStatus='approved'
+          else if(/\\breprovad[oa]s?\\b|\\binabilitad[oa]s?\\b/.test(context))matchedStatus='rejected'
+          break
+        }
+      }
+      if(matchedName){
+        personalSummary='O SinCo encontrou uma possível correspondência com seus dados na publicação oficial. '+(detectedRank?('A posição indicada no trecho é '+detectedRank+'. '):'')+(matchedStatus==='approved'?'O trecho contém indicação de aprovação. ':matchedStatus==='rejected'?'O trecho contém indicação de reprovação/inabilitação. ':'')+'Confira a lista original, os critérios e eventuais recursos antes de considerar o resultado definitivo.'
+        if(matchedStatus)await db.query('UPDATE user_applications SET result_status=$1,result_rank=COALESCE($2,result_rank),updated_at=NOW() WHERE id=$3',[matchedStatus,detectedRank,app.id])
+      }
+    }
+    const finalTitle=matchedName?'Possível correspondência encontrada em lista de resultado':title
     await db.query(`INSERT INTO user_application_updates(application_id,update_type,title,summary,source_url,metadata)
-      VALUES($1,$2,$3,$4,$5,$6::jsonb)`,[app.id,kind,title,summary,sourceUrl,JSON.stringify({contentHash,automated:true,needsOfficialConfirmation:true})])
+      VALUES($1,$2,$3,$4,$5,$6::jsonb)`,[app.id,kind,finalTitle,personalSummary,sourceUrl,JSON.stringify({contentHash,automated:true,needsOfficialConfirmation:true,candidateMatched:matchedName,detectedRank,matchedStatus})])
     await db.query(`INSERT INTO user_notifications(user_id,category,title,body,target_url)
-      VALUES($1,'opportunities',$2,$3,$4)`,[app.user_id,title,`${target.positionTitle} — ${summary}`,sourceUrl])
+      VALUES($1,'opportunities',$2,$3,$4)`,[app.user_id,finalTitle,`${target.positionTitle} — ${personalSummary}`,sourceUrl])
     count++
   }
   return count
@@ -115,7 +139,7 @@ export async function runOpportunityMonitor(){
     await db.query('UPDATE official_sources SET last_checked_at=NOW() WHERE id=$1',[source.id])
   }
   for(const target of targets){
-    const urls=[...new Set([target.noticeUrl,target.sourceUrl].filter((v):v is string=>Boolean(v)))]
+    const urls=[target.noticeUrl||target.sourceUrl].filter((v):v is string=>Boolean(v))
     for(const url of urls){
       try{
         const fetched=await fetchOfficial(url);if(!fetched)continue
