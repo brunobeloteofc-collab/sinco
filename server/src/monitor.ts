@@ -11,7 +11,8 @@ type Fetched = {url:string;status:number;text:string;excerpt:string;etag:string|
 const clean = (s:string) => s.replace(/\u0000/g,' ').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim()
 const hash = (s:string) => createHash('sha256').update(s).digest('hex')
 function htmlText(html:string) {
-  return clean(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,' ').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,' ').replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>'))
+  const decoded=html.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi,' ').replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi,' ').replace(/<noscript\\b[^>]*>[\\s\\S]*?<\\/noscript>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\\d+);/g,(_m,n)=>String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi,(_m,n)=>String.fromCodePoint(parseInt(n,16)))
+  return clean(decoded)
 }
 function canonical(raw:string,base:string) {
   try { const u=new URL(raw,base); if(u.protocol!=='https:')return null;u.hash='';['utm_source','utm_medium','utm_campaign','fbclid','gclid'].forEach(k=>u.searchParams.delete(k));return u.toString() } catch{return null}
@@ -74,9 +75,9 @@ async function discoverLinks(source:Source,htmlExcerpt:string){
   for(const m of matches){
     const url=canonical(m[1],source.sourceUrl);if(!url)continue
     const u=new URL(url);if(u.hostname!==base.hostname)continue
-    const title=clean(m[2].replace(/<[^>]+>/g,' ')).slice(0,300)
+    const title=htmlText(m[2]).slice(0,300)
     const candidate=(title+' '+u.pathname).toLowerCase()
-    if(!/(concurso|processo[-_ ]seletivo|edital|selecao|seleção|certame|residencia|residência)/.test(candidate)||title.length<5)continue
+    if(!/(concurso|processo[-_ ]seletivo|edital|selecao|seleção|certame|residencia|residência)/.test(candidate)||title.length<5||(u.pathname==='/'&&title.toLowerCase()==='concursos +'))continue
     const result=await db.query(`INSERT INTO opportunity_discoveries(official_source_id,canonical_url,title,snippet,content_hash)
       VALUES($1,$2,$3,$4,$5) ON CONFLICT(canonical_url) DO UPDATE SET last_seen_at=NOW(),title=EXCLUDED.title
       RETURNING (xmax=0) AS inserted`,[source.id,url,title,htmlExcerpt.slice(0,500),hash(title+' '+url)])
