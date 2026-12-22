@@ -195,7 +195,8 @@ export async function analyzeOfficialNotice(url:string,title:string){
     throw new Error(`Cloudflare AI recusou a análise (${response.status}): ${providerError}`)
   }
   const result=payload?.result
-  const candidate=typeof result==='string'?result:result?.response??result?.output??result?.output_text??result?.choices?.[0]?.message?.content
+  const message=result?.choices?.[0]?.message
+  const candidate=typeof result==='string'?result:result?.response??result?.output??result?.output_text??message?.content??message?.reasoning_content??message?.reasoning??result?.choices?.[0]?.text
   const raw=typeof candidate==='string'?candidate:''
   if(!raw.trim()){
     console.error('Cloudflare AI sem texto estruturado no extrator de edital:',{status:response.status,model,resultType:typeof result,resultKeys:result&&typeof result==='object'?Object.keys(result):[],choiceKeys:result?.choices?.[0]&&typeof result.choices[0]==='object'?Object.keys(result.choices[0]):[],messageKeys:message&&typeof message==='object'?Object.keys(message):[]})
