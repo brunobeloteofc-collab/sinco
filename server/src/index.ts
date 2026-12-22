@@ -949,7 +949,8 @@ app.post('/api/opportunities/:id/apply',async(req,res,next)=>{
           ['Documentos para atendimento especializado','Somente se você solicitou condição especial; confira laudos, prazos e formato exigidos.','conditional',false,60],
           ['Comprovantes de títulos e experiência','Somente se houver avaliação de títulos ou experiência profissional.','conditional',false,70]
         ] as [string,string,string,boolean,number][]
-      docs.push(['Acompanhamento de retificações e comunicados','O SinCo verificará alterações nas publicações oficiais vinculadas ao concurso.','monitoring',true,docs.length*10+10])
+      if(!Array.isArray(noticeAnalysis?.dates)||noticeAnalysis.dates.length===0){docs.push(['Conferir cronograma completo no edital oficial','A IA não identificou datas com evidência suficiente. Confira inscrições, prova, recursos, resultados e convocações diretamente no edital e nos comunicados da banca.','deadline_review',true,docs.length*10+10])}
+      docs.push(['Acompanhamento de retificações e comunicados','O SinCo verificará alterações nas publicações oficiais vinculadas ao concurso. As mudanças detectadas serão sinalizadas para conferência na fonte original.','monitoring',true,docs.length*10+10])
       for(const [title,description,category,required,sort] of docs){
         await client.query('INSERT INTO user_application_checklist(application_id,title,description,category,required,sort_order) VALUES($1,$2,$3,$4,$5,$6)',[application.id,title,description,category,required,sort])
       }
@@ -970,7 +971,9 @@ app.post('/api/opportunities/:id/apply',async(req,res,next)=>{
     }
     await client.query('COMMIT')
     const checklist=await db.query(`SELECT id,title,description,category,required,completed FROM user_application_checklist WHERE application_id=$1 ORDER BY sort_order`,[application.id])
-    return res.status(inserted.rowCount?201:200).json({application:{id:application.id,opportunityId:parsed.data,alreadyTracked:!inserted.rowCount,checklist:checklist.rows,calendarDatesAdded:inserted.rowCount? [item.applicationsStartAt,item.applicationsEndAt,item.examAt].filter(Boolean).length:0},notice:'O acompanhamento foi ativado. As datas e documentos devem ser conferidos no edital oficial; o PDF integral ainda não foi analisado automaticamente.'})
+    const analysisCompleted=noticeAnalysis?.mode==='ai_extracted'||noticeAnalysis?.mode==='document_read'
+    const noticeMessage=analysisCompleted?'Acompanhamento ativado. O SinCo extraiu informações do documento oficial e preparou checklist e agenda. Confira cada evidência e os horários na publicação original; a extração automática pode falhar.':'Acompanhamento ativado, mas a leitura integral do edital não foi concluída. O checklist básico foi criado e inclui a conferência manual do cronograma. Consulte a fonte oficial antes de cumprir qualquer prazo.'
+    return res.status(inserted.rowCount?201:200).json({application:{id:application.id,opportunityId:parsed.data,alreadyTracked:!inserted.rowCount,checklist:checklist.rows,calendarDatesAdded:inserted.rowCount?dates.length:0,editalAnalysisStatus:analysisCompleted?'extracted':'needs_confirmation',officialNoticeUrl:item.noticeUrl},notice:noticeMessage})
   }catch(error){await client.query('ROLLBACK').catch(()=>{});next(error)}
   finally{client.release()}
 })
