@@ -95,18 +95,18 @@ async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:st
     let personalSummary=summary,matchedName=false,detectedRank:number|null=null,matchedStatus:'approved'|'rejected'|null=null
     if(['approval_list','result_published'].includes(kind)){
       const fullText=currentText
-      const hay=fullText.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()
+      const hay=fullText.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
       const candidates=[app.candidateRegistrationNumber,app.candidateName].filter((v:any)=>typeof v==='string'&&v.trim().length>=4)
       for(const candidate of candidates){
-        const needle=String(candidate).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()
+        const needle=String(candidate).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
         const at=hay.indexOf(needle)
         if(at>=0){
           matchedName=true
           const context=hay.slice(Math.max(0,at-180),Math.min(hay.length,at+needle.length+180))
-          const rankMatch=context.match(/(?:classificacao|posicao|colocacao|ordem)\\D{0,24}(\\d{1,5})/)
+          const rankMatch=context.match(/(?:classificacao|posicao|colocacao|ordem)\D{0,24}(\\d{1,5})/)
           if(rankMatch)detectedRank=Number(rankMatch[1])
-          if(/\\baprovad[oa]s?\\b/.test(context))matchedStatus='approved'
-          else if(/\\breprovad[oa]s?\\b|\\binabilitad[oa]s?\\b/.test(context))matchedStatus='rejected'
+          if(/\baprovad[oa]s?\b/.test(context))matchedStatus='approved'
+          else if(/\breprovad[oa]s?\b|\binabilitad[oa]s?\b/.test(context))matchedStatus='rejected'
           break
         }
       }
@@ -124,7 +124,7 @@ async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:st
   }
   return count
 }
-function normalizeForMatch(value:string){return value.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/\\s+/g,' ').trim().toLowerCase()}
+function normalizeForMatch(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase()}
 export async function analyzeOfficialNotice(url:string,title:string){
   const fetched=await fetchOfficial(url)
   if(!fetched||fetched.status!==200||fetched.text.length<500)return null
@@ -144,7 +144,7 @@ export async function analyzeOfficialNotice(url:string,title:string){
   const evidenceOk=(value:any)=>typeof value==='string'&&value.trim().length>=12&&sourceText.includes(normalizeForMatch(value))
   const requirements=Array.isArray(parsed.requirements)?parsed.requirements.filter((x:any)=>x&&typeof x.text==='string'&&evidenceOk(x.evidence)).slice(0,30):[]
   const documents=Array.isArray(parsed.documents)?parsed.documents.filter((x:any)=>x&&typeof x.title==='string'&&evidenceOk(x.evidence)).slice(0,30):[]
-  const dates=Array.isArray(parsed.dates)?parsed.dates.filter((x:any)=>x&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date)&&evidenceOk(x.evidence)&&!Number.isNaN(Date.parse(x.date+'T12:00:00-03:00'))).slice(0,30):[]
+  const dates=Array.isArray(parsed.dates)?parsed.dates.filter((x:any)=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&evidenceOk(x.evidence)&&!Number.isNaN(Date.parse(x.date+'T12:00:00-03:00'))).slice(0,30):[]
   const stages=Array.isArray(parsed.selectionStages)?parsed.selectionStages.filter((x:any)=>typeof x==='string'&&x.length<240).slice(0,20):[]
   const salaryEvidence=evidenceOk(parsed.salaryEvidence)?parsed.salaryEvidence:null
   const workloadEvidence=evidenceOk(parsed.workloadEvidence)?parsed.workloadEvidence:null
