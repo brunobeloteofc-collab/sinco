@@ -108,7 +108,7 @@ export default function OpportunityDialog({onClose,authenticated}:Props){
    <div className="contest-detail-body">
     <div className="contest-detail-main">
      <div className="contest-detail-highlights">
-      <div><Wallet/><small>Remuneração</small><strong>{detail.salaryText||((detail.salaryMin||detail.salaryMax)?[detail.salaryMin,detail.salaryMax].filter(Boolean).map((v:any)=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})).join(' a ')):'Consultar edital'}</strong></div>
+      <div><Wallet/><small>Remuneração</small><strong>{detail.salaryText||((detail.salaryMin||detail.salaryMax)?[detail.salaryMin,detail.salaryMax].filter(Boolean).map((v:any)=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})).join(' a '):'Consultar edital')}</strong></div>
       <div><Clock3/><small>Jornada de trabalho</small><strong>{detail.workloadHours?detail.workloadHours+' horas semanais':'Consultar edital'}</strong></div>
       <div><Users/><small>Vagas</small><strong>{detail.vacancies??'Consultar edital'}</strong></div>
       <div><CalendarDays/><small>Prova</small><strong>{date(detail.examAt)}</strong></div>
