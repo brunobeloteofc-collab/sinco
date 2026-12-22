@@ -880,6 +880,91 @@ app.delete('/api/opportunities/:id/favorite', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+app.get('/api/applications', async (req,res,next)=>{
+  try{
+    const userId=await resolveUserId(req.cookies[cookieName])
+    if(!userId)return res.status(401).json({error:'Entre na sua conta para ver seus concursos acompanhados.'})
+    const result=await db.query(`
+      SELECT a.id,a.status,a.applied_at AS "appliedAt",a.notes,a.edital_analysis AS "editalAnalysis",
+        o.id AS "opportunityId",o.institution,o.position_title AS "positionTitle",o.education_level AS "educationLevel",
+        o.state_code AS state,o.municipality,o.organizer,o.status AS "opportunityStatus",o.source_url AS "sourceUrl",
+        o.notice_url AS "noticeUrl",o.applications_start_at AS "applicationsStartAt",o.applications_end_at AS "applicationsEndAt",
+        o.exam_at AS "examAt",o.verified_at AS "verifiedAt",
+        COALESCE((SELECT json_agg(json_build_object('id',c.id,'title',c.title,'description',c.description,'category',c.category,'required',c.required,'completed',c.completed,'completedAt',c.completed_at) ORDER BY c.sort_order,c.created_at)
+          FROM user_application_checklist c WHERE c.application_id=a.id),'[]'::json) AS checklist
+      FROM user_applications a JOIN opportunities o ON o.id=a.opportunity_id
+      WHERE a.user_id=$1 ORDER BY a.applied_at DESC`,[userId])
+    return res.json({applications:result.rows})
+  }catch(error){next(error)}
+})
+
+app.post('/api/opportunities/:id/apply',async(req,res,next)=>{
+  const client=await db.connect()
+  try{
+    const userId=await resolveUserId(req.cookies[cookieName])
+    if(!userId){client.release();return res.status(401).json({error:'Entre na sua conta para ativar seu acompanhamento.'})}
+    const parsed=z.string().uuid().safeParse(req.params.id)
+    if(!parsed.success){client.release();return res.status(400).json({error:'Concurso inválido.'})}
+    await client.query('BEGIN')
+    const opportunity=await client.query(`SELECT id,institution,position_title AS "positionTitle",applications_start_at AS "applicationsStartAt",
+      applications_end_at AS "applicationsEndAt",exam_at AS "examAt",notice_url AS "noticeUrl",status
+      FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL`,[parsed.data])
+    if(!opportunity.rows[0]){await client.query('ROLLBACK');client.release();return res.status(404).json({error:'Concurso não encontrado ou ainda não verificado.'})}
+    const item=opportunity.rows[0]
+    const inserted=await client.query(`INSERT INTO user_applications(user_id,opportunity_id,status,edital_analysis)
+      VALUES($1,$2,'registered',$3::jsonb) ON CONFLICT(user_id,opportunity_id) DO NOTHING RETURNING id`,
+      [userId,parsed.data,JSON.stringify({mode:'metadata_only',message:'Datas importadas dos campos estruturados do edital. O PDF integral ainda precisa ser analisado para confirmar requisitos e documentos específicos.',checkedAt:new Date().toISOString()})])
+    const application=inserted.rows[0]|| (await client.query('SELECT id FROM user_applications WHERE user_id=$1 AND opportunity_id=$2',[userId,parsed.data])).rows[0]
+    if(inserted.rowCount){
+      const docs=[
+        ['Documento oficial de identificação com foto','Confira no edital quais documentos e formatos são aceitos.','document',true,10],
+        ['CPF e situação cadastral regular','Separe o comprovante ou documento que contenha o CPF.','document',true,20],
+        ['Comprovante de inscrição','Salve o comprovante após concluir a inscrição no site da banca.','proof',true,30],
+        ['Comprovante de pagamento da taxa ou isenção','Guarde o comprovante ou a confirmação de isenção, se aplicável.','proof',true,40],
+        ['Comprovante de escolaridade e requisitos do cargo','Verifique a escolaridade, habilitação e demais requisitos específicos do edital.','qualification',true,50],
+        ['Documentos para atendimento especializado','Somente se você solicitou condição especial; confira laudos, prazos e formato exigidos.','conditional',false,60],
+        ['Comprovantes de títulos e experiência','Somente se houver avaliação de títulos ou experiência profissional.','conditional',false,70],
+        ['Acompanhamento de retificações e comunicados','Confira periodicamente a página oficial da banca e do órgão.','monitoring',true,80]
+      ]
+      for(const [title,description,category,required,sort] of docs){
+        await client.query('INSERT INTO user_application_checklist(application_id,title,description,category,required,sort_order) VALUES($1,$2,$3,$4,$5,$6)',[application.id,title,description,category,required,sort])
+      }
+      const dates=[
+        item.applicationsStartAt?{title:'Início das inscrições — '+item.positionTitle,description:item.institution,eventType:'deadline',date:item.applicationsStartAt}:null,
+        item.applicationsEndAt?{title:'Encerramento das inscrições — '+item.positionTitle,description:'Prazo informado no cadastro do edital. Confirme horário e fuso na página oficial.',eventType:'deadline',date:item.applicationsEndAt}:null,
+        item.examAt?{title:'Prova — '+item.positionTitle,description:item.institution+' · Confira local e horário no cartão de convocação.',eventType:'exam',date:item.examAt}:null
+      ].filter(Boolean) as Array<{title:string;description:string;eventType:'deadline'|'exam';date:string}>
+      for(const event of dates){
+        await client.query(`INSERT INTO user_calendar_events(user_id,title,description,event_type,starts_at,all_day)
+          VALUES($1,$2,$3,$4,$5,TRUE) ON CONFLICT DO NOTHING`,[userId,event.title,event.description,event.eventType,event.date])
+      }
+      await client.query(`INSERT INTO user_notifications(user_id,category,title,body,target_url)
+        VALUES($1,'opportunities','Acompanhamento ativado', $2, '/concursos')`,
+        [userId,'O SinCo criou seu checklist inicial e adicionou à agenda as datas disponíveis no cadastro do edital de '+item.positionTitle+'. Confira os documentos específicos no edital oficial.'])
+    }
+    await client.query('COMMIT')
+    const checklist=await db.query(`SELECT id,title,description,category,required,completed FROM user_application_checklist WHERE application_id=$1 ORDER BY sort_order`,[application.id])
+    return res.status(inserted.rowCount?201:200).json({application:{id:application.id,opportunityId:parsed.data,alreadyTracked:!inserted.rowCount,checklist:checklist.rows,calendarDatesAdded:inserted.rowCount? [item.applicationsStartAt,item.applicationsEndAt,item.examAt].filter(Boolean).length:0},notice:'O acompanhamento foi ativado. As datas e documentos devem ser conferidos no edital oficial; o PDF integral ainda não foi analisado automaticamente.'})
+  }catch(error){await client.query('ROLLBACK').catch(()=>{});next(error)}
+  finally{client.release()}
+})
+
+app.patch('/api/applications/checklist/:itemId',async(req,res,next)=>{
+  try{
+    const userId=await resolveUserId(req.cookies[cookieName])
+    if(!userId)return res.status(401).json({error:'Entre na sua conta para atualizar o checklist.'})
+    const id=z.string().uuid().safeParse(req.params.itemId)
+    const parsed=z.object({completed:z.boolean()}).safeParse(req.body)
+    if(!id.success||!parsed.success)return res.status(400).json({error:'Atualização inválida.'})
+    const result=await db.query(`UPDATE user_application_checklist c SET completed=$1,completed_at=CASE WHEN $1 THEN NOW() ELSE NULL END
+      FROM user_applications a WHERE c.id=$2 AND c.application_id=a.id AND a.user_id=$3
+      RETURNING c.id,c.completed,c.completed_at AS "completedAt"`,[parsed.data.completed,id.data,userId])
+    if(!result.rowCount)return res.status(404).json({error:'Item do checklist não encontrado.'})
+    return res.json({item:result.rows[0]})
+  }catch(error){next(error)}
+})
+
+
 const communityPostLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 5, standardHeaders: 'draft-7', legacyHeaders: false })
 
 app.get('/api/library/resources', async (req, res, next) => {
