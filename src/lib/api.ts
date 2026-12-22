@@ -80,6 +80,7 @@ export const sincoApi = {
   subjects: () => request<{ subjects: Array<{ id: string; name: string; category: string | null }> }>('/subjects'),
   applications: () => request<{applications:Array<Record<string,any>>}>('/applications'),
   activateApplication: (opportunityId:string) => request<{application:{id:string;opportunityId:string;alreadyTracked:boolean;checklist:Array<Record<string,any>>;calendarDatesAdded:number};notice:string}>(`/opportunities/${opportunityId}/apply`,{method:'POST',body:JSON.stringify({})}),
+  updateApplicationCandidate: (applicationId:string,data:{candidateRegistrationNumber?:string|null;candidateName?:string|null}) => request<{application:Record<string,any>}>(`/applications/${applicationId}/candidate`,{method:'PATCH',body:JSON.stringify(data)}),
   updateApplicationChecklist: (itemId:string,completed:boolean) => request<{item:Record<string,any>}>(`/applications/checklist/${itemId}`,{method:'PATCH',body:JSON.stringify({completed})}),
   opportunities: (filters: { status?: string; state?: string; q?: string } = {}) => { const params = new URLSearchParams(); Object.entries(filters).forEach(([key,value]) => { if (value) params.set(key,value) }); return request<{ opportunities: Opportunity[] }>(`/opportunities?${params.toString()}`) },
   opportunity: (id: string) => request<{ opportunity: Record<string, unknown> }>(`/opportunities/${id}`),
