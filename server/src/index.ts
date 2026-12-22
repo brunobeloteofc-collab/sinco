@@ -1792,6 +1792,11 @@ app.post('/api/admin/opportunities', async (req, res, next) => {
       applicationsStartAt: z.string().datetime().optional(),
       applicationsEndAt: z.string().datetime().optional(),
       examAt: z.string().datetime().optional(),
+      salaryMin:z.number().nonnegative().optional(),salaryMax:z.number().nonnegative().optional(),
+      salaryText:z.string().max(180).optional(),workloadHours:z.number().positive().optional(),
+      vacancies:z.string().max(120).optional(),jobDescription:z.string().max(12000).optional(),
+      jobActivities:z.string().max(12000).optional(),requirements:z.string().max(12000).optional(),
+      benefits:z.string().max(6000).optional(),selectionStages:z.string().max(12000).optional(),
       verificationNote: z.string().max(2000).optional(),
     }).strict().safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Confira os dados e a situação da oportunidade.' })
@@ -1799,10 +1804,10 @@ app.post('/api/admin/opportunities', async (req, res, next) => {
     const source = await db.query('SELECT id,institution,source_url FROM official_sources WHERE source_key=$1 AND active=TRUE',[parsed.data.sourceKey])
     if (!source.rowCount) return res.status(400).json({ error: 'Cadastre e ative a fonte oficial antes de publicar a oportunidade.' })
     const result = await db.query(
-      `INSERT INTO opportunities(source_key,official_source_id,institution,position_title,education_level,state_code,municipality,organizer,status,source_url,notice_url,published_at,applications_start_at,applications_end_at,exam_at,verification_note,verified_by,verified_at)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,NOW())
+      `INSERT INTO opportunities(source_key,official_source_id,institution,position_title,education_level,state_code,municipality,organizer,status,source_url,notice_url,published_at,applications_start_at,applications_end_at,exam_at,salary_min,salary_max,salary_text,workload_hours,vacancies,job_description,job_activities,requirements,benefits,selection_stages,verification_note,verified_by,verified_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,NOW())
        RETURNING id,institution,position_title AS "positionTitle",status,source_url AS "sourceUrl",notice_url AS "noticeUrl",verified_at AS "verifiedAt"`,
-      [`${parsed.data.sourceKey}:${randomUUID()}`,source.rows[0].id,source.rows[0].institution,parsed.data.positionTitle,parsed.data.educationLevel??null,parsed.data.state??null,parsed.data.municipality??null,parsed.data.organizer??null,parsed.data.status,source.rows[0].source_url,parsed.data.noticeUrl??null,parsed.data.publishedAt??null,parsed.data.applicationsStartAt??null,parsed.data.applicationsEndAt??null,parsed.data.examAt??null,parsed.data.verificationNote??null,userId],
+      [`${parsed.data.sourceKey}:${randomUUID()}`,source.rows[0].id,source.rows[0].institution,parsed.data.positionTitle,parsed.data.educationLevel??null,parsed.data.state??null,parsed.data.municipality??null,parsed.data.organizer??null,parsed.data.status,source.rows[0].source_url,parsed.data.noticeUrl??null,parsed.data.publishedAt??null,parsed.data.applicationsStartAt??null,parsed.data.applicationsEndAt??null,parsed.data.examAt??null,parsed.data.salaryMin??null,parsed.data.salaryMax??null,parsed.data.salaryText??null,parsed.data.workloadHours??null,parsed.data.vacancies??null,parsed.data.jobDescription??null,parsed.data.jobActivities??null,parsed.data.requirements??null,parsed.data.benefits??null,parsed.data.selectionStages??null,parsed.data.verificationNote??null,userId],
     )
     await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'opportunity.created',$2::jsonb)",[userId,JSON.stringify({opportunityId:result.rows[0].id,sourceKey:parsed.data.sourceKey})])
     return res.status(201).json({ opportunity: result.rows[0] })
@@ -1821,6 +1826,11 @@ app.patch('/api/admin/opportunities/:id', async (req, res, next) => {
     const parsed = z.object({
       status: z.enum(['planned','authorized','committee','board_defined','notice_published','applications_open','applications_closed','in_progress','completed','cancelled']).optional(),
       noticeUrl: z.string().url().nullable().optional(),
+      salaryMin:z.number().nonnegative().nullable().optional(),salaryMax:z.number().nonnegative().nullable().optional(),
+      salaryText:z.string().max(180).nullable().optional(),workloadHours:z.number().positive().nullable().optional(),
+      vacancies:z.string().max(120).nullable().optional(),jobDescription:z.string().max(12000).nullable().optional(),
+      jobActivities:z.string().max(12000).nullable().optional(),requirements:z.string().max(12000).nullable().optional(),
+      benefits:z.string().max(6000).nullable().optional(),selectionStages:z.string().max(12000).nullable().optional(),
       verificationNote: z.string().max(2000).optional(),
     }).strict().refine(value=>Object.keys(value).length>0).safeParse(req.body)
     if (!id.success || !parsed.success) return res.status(400).json({ error: 'Atualização inválida.' })
@@ -1829,9 +1839,13 @@ app.patch('/api/admin/opportunities/:id', async (req, res, next) => {
     if (!previous.rowCount) return res.status(404).json({ error: 'Oportunidade não encontrada.' })
     const result = await db.query(
       `UPDATE opportunities SET status=COALESCE($1,status),notice_url=COALESCE($2,notice_url),
-       verification_note=COALESCE($3,verification_note),verified_by=$4,verified_at=NOW(),updated_at=NOW()
-       WHERE id=$5 RETURNING id,institution,position_title AS "positionTitle",status,notice_url AS "noticeUrl",verified_at AS "verifiedAt"`,
-      [parsed.data.status??null,parsed.data.noticeUrl??null,parsed.data.verificationNote??null,userId,id.data],
+       salary_min=COALESCE($3,salary_min),salary_max=COALESCE($4,salary_max),salary_text=COALESCE($5,salary_text),
+       workload_hours=COALESCE($6,workload_hours),vacancies=COALESCE($7,vacancies),job_description=COALESCE($8,job_description),
+       job_activities=COALESCE($9,job_activities),requirements=COALESCE($10,requirements),benefits=COALESCE($11,benefits),
+       selection_stages=COALESCE($12,selection_stages),verification_note=COALESCE($13,verification_note),
+       verified_by=$14,verified_at=NOW(),updated_at=NOW()
+       WHERE id=$15 RETURNING id,institution,position_title AS "positionTitle",status,notice_url AS "noticeUrl",verified_at AS "verifiedAt"`,
+      [parsed.data.status??null,parsed.data.noticeUrl??null,parsed.data.salaryMin??null,parsed.data.salaryMax??null,parsed.data.salaryText??null,parsed.data.workloadHours??null,parsed.data.vacancies??null,parsed.data.jobDescription??null,parsed.data.jobActivities??null,parsed.data.requirements??null,parsed.data.benefits??null,parsed.data.selectionStages??null,parsed.data.verificationNote??null,userId,id.data],
     )
     if (parsed.data.status && parsed.data.status !== previous.rows[0].status) {
       await db.query(
