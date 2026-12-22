@@ -1847,10 +1847,10 @@ app.patch('/api/admin/opportunity-discoveries/:id',async(req,res,next)=>{
     const startAt=dateFor('application_start'),endAt=dateFor('application_end'),examAt=dateFor('exam')
     const now=new Date()
     const status=endAt&&new Date(endAt)<now?'applications_closed':startAt&&endAt&&new Date(startAt)<=now&&new Date(endAt)>=now?'applications_open':'notice_published'
-    const prefix=String(item.title).split(/\\s[-–—]\\s/)[0].trim().slice(0,180)
-    const stateMatch=String(item.title).match(/(?:\\/|,)\\s*([A-Z]{2})\\b/)
+    const prefix=String(item.title).split(/\s[-–—]\s/)[0].trim().slice(0,180)
+    const stateMatch=String(item.title).match(/(?:\/|,)\s*([A-Z]{2})\b/)
     const sourceKey='auto:'+item.sourceKey+':'+createHash('sha256').update(item.sourceUrl).digest('hex').slice(0,24)
-    const requirements=Array.isArray(analysis?.requirements)?analysis.requirements.map((x:any)=>x.text).filter(Boolean).join('\\n').slice(0,12000):null
+    const requirements=Array.isArray(analysis?.requirements)?analysis.requirements.map((x:any)=>x.text).filter(Boolean).join('\n').slice(0,12000):null
     const result=await db.query(`INSERT INTO opportunities(source_key,official_source_id,institution,position_title,education_level,state_code,municipality,organizer,status,source_url,notice_url,published_at,applications_start_at,applications_end_at,exam_at,salary_text,workload_hours,vacancies,job_description,job_activities,requirements,selection_stages,edital_analysis,verification_note,verified_by,verified_at)
       VALUES($1,$2,$3,$4,NULL,$5,NULL,$6,$7,$8,$9,NOW(),$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,NULL,NULL)
       ON CONFLICT(source_key) DO NOTHING RETURNING id,institution,position_title AS "positionTitle",status,notice_url AS "noticeUrl",verified_at AS "verifiedAt"`,
