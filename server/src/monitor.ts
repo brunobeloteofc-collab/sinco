@@ -235,8 +235,9 @@ async function mapLimit<T>(items:T[],limit:number,task:(item:T)=>Promise<void>){
 async function enrichVerifiedOpportunities(){
   const pending=(await db.query(`SELECT id,position_title AS "positionTitle",notice_url AS "noticeUrl"
     FROM opportunities WHERE verified_at IS NOT NULL AND notice_url IS NOT NULL
-      AND (edital_analysis IS NULL OR edital_analysis='{}'::jsonb)
-    ORDER BY CASE WHEN notice_url ILIKE '%conhecimento.fgv.br%' THEN 0 WHEN notice_url ILIKE '%cebraspe.org.br%' THEN 1 WHEN notice_url ILIKE '%institutomais.org.br%' THEN 2 ELSE 3 END,verified_at DESC LIMIT 10`)).rows
+      AND (edital_analysis IS NULL OR edital_analysis='{}'::jsonb OR
+        (edital_analysis->>'extractionStatus' IN ('needs_confirmation','ai_unavailable') AND COALESCE(salary_text,'')='' AND COALESCE(job_activities,'')='' AND COALESCE((edital_analysis->>'checkedAt')::timestamptz,'epoch'::timestamptz)<NOW()-INTERVAL '1 hour'))
+    ORDER BY COALESCE((edital_analysis->>'checkedAt')::timestamptz,'epoch'::timestamptz),CASE WHEN notice_url ILIKE '%conhecimento.fgv.br%' THEN 0 WHEN notice_url ILIKE '%cebraspe.org.br%' THEN 1 WHEN notice_url ILIKE '%institutomais.org.br%' THEN 2 ELSE 3 END,verified_at DESC LIMIT 10`)).rows
   let enriched=0,errors=0
   await mapLimit(pending,2,async item=>{
     try{
