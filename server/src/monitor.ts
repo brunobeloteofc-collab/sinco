@@ -3,7 +3,7 @@ import { db } from './db.js'
 import { sendTransactionalEmail } from './email.js'
 
 const MAX_BYTES = 8 * 1024 * 1024
-const REQUEST_TIMEOUT = 20000
+const REQUEST_TIMEOUT = 45000
 const USER_AGENT = 'SinCo-ConcursoMonitor/1.0 (+https://sinco-9wjf.onrender.com)'
 type Source = {id:string;sourceKey:string;institution:string;sourceUrl:string;sourceType:string}
 type Target = {id:string;institution:string;positionTitle:string;sourceUrl:string;noticeUrl:string|null}
@@ -167,8 +167,8 @@ export async function analyzeOfficialNotice(url:string,title:string){
   if(!account||!token||!model)return {mode:'document_read',sourceUrl:url,checkedAt:new Date().toISOString(),extractionStatus:'ai_unavailable',textExcerpt:fetched.text.slice(0,9000)}
   const response=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({messages:[
     {role:'system',content:'Você é um extrator de informações de editais de concursos públicos brasileiros. Use exclusivamente o texto fornecido. Não deduza nem complete lacunas. Responda APENAS JSON válido, sem Markdown, no formato: {"summary":string,"educationLevel":string|null,"educationEvidence":string|null,"benefits":string|null,"benefitsEvidence":string|null,"salaryText":string|null,"salaryEvidence":string|null,"workloadHours":number|null,"workloadEvidence":string|null,"vacancies":string|null,"vacanciesEvidence":string|null,"jobActivities":string|null,"activitiesEvidence":string|null,"requirements":[{"text":string,"evidence":string}],"documents":[{"title":string,"required":boolean,"condition":string|null,"evidence":string}],"dates":[{"label":string,"date":"YYYY-MM-DD","kind":"application_start|application_end|exam|fee|result|other","evidence":string}],"selectionStages":[{"text":string,"evidence":string}]}. Em cada campo, inclua somente dado expresso no edital e evidência literal curta copiada do texto. Se não encontrar, use null ou array vazio. Não confunda publicação com prazo de inscrição. Datas devem ser datas completas do ano indicado.'},
-    {role:'user',content:`Concurso: ${title}\nDocumento oficial extraído:\n${fetched.text.slice(0,26000)}`}
-  ],max_tokens:1400}),signal:AbortSignal.timeout(30000)})
+    {role:'user',content:`Concurso: ${title}\nDocumento oficial extraído:\n${fetched.text.slice(0,18000)}`}
+  ],max_tokens:1600}),signal:AbortSignal.timeout(60000)})
   if(!response.ok)throw new Error('O serviço de análise do edital não respondeu.')
   const payload:any=await response.json()
   const raw=payload?.result?.response
@@ -213,8 +213,9 @@ async function enrichVerifiedOpportunities(){
   let enriched=0,errors=0
   await mapLimit(pending,2,async item=>{
     try{
+      console.log('Iniciando leitura automática do edital:',item.id)
       const analysis=await analyzeOfficialNotice(item.noticeUrl,item.positionTitle)
-      if(!analysis)return
+      if(!analysis){console.warn('Edital sem texto extraível:',item.id);return}
       const requirements=Array.isArray(analysis.requirements)?analysis.requirements.map((x:any)=>x.text).filter(Boolean).join('\n').slice(0,12000):null
       const stages=Array.isArray(analysis.selectionStages)?analysis.selectionStages.join(' · ').slice(0,12000):null
       await db.query(`UPDATE opportunities SET
@@ -226,7 +227,8 @@ async function enrichVerifiedOpportunities(){
         verification_note=CASE WHEN COALESCE(verification_note,'')='' THEN 'Dados complementares extraídos automaticamente do edital; confira as evidências e o documento original.' ELSE verification_note||' · Dados complementares extraídos por IA; confira o edital original.' END,
         updated_at=NOW() WHERE id=$1`,[item.id,analysis.educationLevel||null,analysis.salaryText||null,analysis.workloadHours||null,analysis.vacancies||null,analysis.summary||null,analysis.jobActivities||null,requirements,analysis.benefits||null,stages,JSON.stringify(analysis)])
       enriched++
-    }catch(error){errors++;console.warn('Falha ao enriquecer edital existente:',item.id,String(error).slice(0,160))}
+      console.log('Edital enriquecido com evidências:',item.id)
+    }catch(error){errors++;console.warn('Falha ao enriquecer edital existente:',item.id,String(error).slice(0,220))}
   })
   return {enriched,errors}
 }
