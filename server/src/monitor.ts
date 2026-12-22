@@ -63,7 +63,7 @@ async function summarize(oldText:string,newText:string,kind:string,title:string)
       ],max_tokens:450}),signal:AbortSignal.timeout(25000)})
       const payload:any=await response.json();const result=payload?.result
       const message=result?.choices?.[0]?.message
-  const candidate=typeof result==='string'?result:result?.response??result?.output??result?.output_text??message?.content??message?.reasoning_content??message?.reasoning??result?.choices?.[0]?.text
+  const candidate=typeof result==='string'?result:result?.response||result?.output||result?.output_text||message?.content||message?.reasoning_content||message?.reasoning||result?.choices?.[0]?.text
       const answer=typeof candidate==='string'?candidate:''
       if(response.ok&&payload.success!==false&&answer.trim())return answer.trim().slice(0,1600)
     }catch(error){console.warn('Resumo IA indisponível:',String(error).slice(0,160))}
@@ -196,7 +196,7 @@ export async function analyzeOfficialNotice(url:string,title:string){
   }
   const result=payload?.result
   const message=result?.choices?.[0]?.message
-  const candidate=typeof result==='string'?result:result?.response??result?.output??result?.output_text??message?.content??message?.reasoning_content??message?.reasoning??result?.choices?.[0]?.text
+  const candidate=typeof result==='string'?result:result?.response||result?.output||result?.output_text||message?.content||message?.reasoning_content||message?.reasoning||result?.choices?.[0]?.text
   const raw=typeof candidate==='string'?candidate:''
   if(!raw.trim()){
     console.error('Cloudflare AI sem texto estruturado no extrator de edital:',{status:response.status,model,resultType:typeof result,resultKeys:result&&typeof result==='object'?Object.keys(result):[],choiceKeys:result?.choices?.[0]&&typeof result.choices[0]==='object'?Object.keys(result.choices[0]):[],messageKeys:message&&typeof message==='object'?Object.keys(message):[]})
