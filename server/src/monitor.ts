@@ -99,7 +99,7 @@ async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:st
     if(['approval_list','result_published'].includes(kind)){
       const fullText=currentText
       const hay=fullText.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
-      const candidates=[...(typeof app.candidateRegistrationNumber==='string'&&app.candidateRegistrationNumber.trim().length>=4?[app.candidateRegistrationNumber]:[]),...(typeof app.candidateName==='string'&&app.candidateName.trim().length>=8&&app.candidateName.trim().split(/\\s+/).length>=2?[app.candidateName]:[])]
+      const candidates=[...(typeof app.candidateRegistrationNumber==='string'&&app.candidateRegistrationNumber.trim().length>=4?[app.candidateRegistrationNumber]:[]),...(typeof app.candidateName==='string'&&app.candidateName.trim().length>=8&&app.candidateName.trim().split(/\s+/).length>=2?[app.candidateName]:[])]
       for(const candidate of candidates){
         const needle=String(candidate).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
         const at=hay.indexOf(needle)
