@@ -36,7 +36,7 @@ async function fetchOfficial(url:string):Promise<Fetched|null>{
       text=clean(pages.join('\n'))
     }catch(error){console.warn('PDF não pôde ser extraído:',url,String(error).slice(0,180));text=''}
   } else text=htmlText(buffer.toString('utf8'))
-  return {url:response.url,status:response.status,text,excerpt:text.slice(0,60000),etag:response.headers.get('etag'),lastModified:response.headers.get('last-modified'),hash:hash(text||buffer.toString('base64')),contentType}
+  return {url:response.url,status:response.status,text,excerpt:text.slice(0,60000),etag:response.headers.get('etag'),lastModified:response.headers.get('last-modified'),hash:hash(text?(text+(contentType.includes('html')?buffer.toString('utf8'):'')):buffer.toString('base64')),contentType}
 }
 function classify(text:string):'correction'|'schedule_changed'|'result_published'|'approval_list'|'notice_changed'|'other'{
   const t=text.toLowerCase()
@@ -224,7 +224,7 @@ export async function runOpportunityMonitor(){
         }
         changed++
         const kind=classify(fetched.text)
-        const summary=await summarize(previous.rows[0].contentExcerpt||'',fetched.excerpt,kind,target.positionTitle)
+        const summary=(previous.rows[0].contentExcerpt||'')===fetched.excerpt?'A página oficial foi alterada, inclusive possivelmente em seus links ou documentos associados. Confira os novos arquivos e comunicados publicados na página.':await summarize(previous.rows[0].contentExcerpt||'',fetched.excerpt,kind,target.positionTitle)
         updates+=await writeUpdate(target,kind,summary,url,fetched.hash,fetched.excerpt)
         await db.query(`UPDATE opportunity_monitor_snapshots SET content_hash=$3,checked_at=NOW(),http_status=$4,content_excerpt=$5,etag=$6,last_modified=$7 WHERE opportunity_id=$1 AND source_url=$2`,[target.id,url,fetched.hash,fetched.status,fetched.excerpt,fetched.etag,fetched.lastModified])
       }catch(e){errors++;console.warn('Falha ao monitorar concurso',target.id,String(e).slice(0,180))}
