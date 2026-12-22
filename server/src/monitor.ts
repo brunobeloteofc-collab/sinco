@@ -140,7 +140,7 @@ async function findOfficialPdf(pageUrl:string){
     const response=await fetch(pageUrl,{headers:{'user-agent':USER_AGENT,'accept':'text/html'},signal:AbortSignal.timeout(REQUEST_TIMEOUT)})
     if(!response.ok)return null
     const html=(await response.text()).slice(0,2_000_000)
-    const links=[...html.matchAll(/<a\\b[^>]*href\\s*=\\s*["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+    const links=[...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
     for(const match of links){
       const raw=match[1]
       const url=canonical(raw,pageUrl)
@@ -148,7 +148,7 @@ async function findOfficialPdf(pageUrl:string){
       const parsed=new URL(url)
       if(parsed.hostname!==page.hostname)continue
       const label=htmlText(match[2]).toLowerCase()
-      if(/\\.pdf(?:$|[?#])|pdf=/.test(url.toLowerCase())||/edital|abertura|retifica[cç][aã]o|convoca[cç][aã]o/.test(label)){
+      if(/\.pdf(?:$|[?#])|pdf=/.test(url.toLowerCase())||/edital|abertura|retifica[cç][aã]o|convoca[cç][aã]o/.test(label)){
         const candidate=await fetchOfficial(url)
         if(candidate&&candidate.status===200&&(candidate.contentType.includes('pdf')||url.toLowerCase().includes('.pdf'))&&candidate.text.length>500)return candidate
       }
