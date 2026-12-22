@@ -29,6 +29,9 @@ jobs:
             -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sinco-monitor")
           echo "jwt=$(echo "$RESPONSE" | jq -r .value)" >> "$GITHUB_OUTPUT"
+      - name: Aguardar publicação do código no Render
+        if: github.event_name == 'push'
+        run: sleep 120
       - name: Executar monitoramento de editais e bancas
         env:
           MONITOR_TOKEN: ${{ steps.token.outputs.jwt }}
