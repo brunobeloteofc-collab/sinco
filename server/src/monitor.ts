@@ -208,7 +208,7 @@ export async function verifyGithubMonitorToken(token:string){
     if(header.alg!=='RS256'||!header.kid)return false
     if(claims.iss!=='https://token.actions.githubusercontent.com'||claims.aud!=='sinco-monitor')return false
     if(claims.repository!=='brunobeloteofc-collab/sinco'||claims.ref!=='refs/heads/main')return false
-    if(!['schedule','workflow_dispatch'].includes(claims.event_name)||!String(claims.workflow_ref||'').startsWith('brunobeloteofc-collab/sinco/.github/workflows/monitor-opportunities.yml@refs/heads/main'))return false
+    if(!['schedule','workflow_dispatch','push'].includes(claims.event_name)||!String(claims.workflow_ref||'').startsWith('brunobeloteofc-collab/sinco/.github/workflows/monitor-opportunities.yml@refs/heads/main'))return false
     if(Number(claims.exp)*1000<Date.now()||Number(claims.nbf)*1000>Date.now()+30000)return false
     const jwks:any=await (await fetch('https://token.actions.githubusercontent.com/.well-known/jwks',{signal:AbortSignal.timeout(10000)})).json()
     const jwk=jwks.keys?.find((key:any)=>key.kid===header.kid);if(!jwk)return false
