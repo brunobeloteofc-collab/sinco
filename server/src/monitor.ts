@@ -112,7 +112,7 @@ async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:st
         if(at>=0){
           matchedName=true
           const context=hay.slice(Math.max(0,at-180),Math.min(hay.length,at+needle.length+180))
-          const rankMatch=context.match(/(?:classificacao|posicao|colocacao|ordem)\D{0,24}(\\d{1,5})/)
+          const rankMatch=context.match(/(?:classificacao|posicao|colocacao|ordem)\D{0,24}(\d{1,5})/)
           if(rankMatch)detectedRank=Number(rankMatch[1])
           if(/\baprovad[oa]s?\b/.test(context))matchedStatus='approved'
           else if(/\breprovad[oa]s?\b|\binabilitad[oa]s?\b/.test(context))matchedStatus='rejected'
