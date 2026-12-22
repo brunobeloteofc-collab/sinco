@@ -1,5 +1,5 @@
 import 'dotenv/config'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import express from 'express'
 import cors from 'cors'
@@ -1830,10 +1830,35 @@ app.patch('/api/admin/opportunity-discoveries/:id',async(req,res,next)=>{
     const id=z.string().uuid().safeParse(req.params.id)
     const parsed=z.object({status:z.enum(['approved','rejected'])}).strict().safeParse(req.body)
     if(!id.success||!parsed.success)return res.status(400).json({error:'Revisão inválida.'})
-    const result=await db.query(`UPDATE opportunity_discoveries SET review_status=$1,reviewed_by=$2,reviewed_at=NOW() WHERE id=$3 AND review_status='pending' RETURNING id,title,canonical_url AS "sourceUrl",review_status AS status`,[parsed.data.status,userId,id.data])
-    if(!result.rowCount)return res.status(404).json({error:'Descoberta pendente não encontrada.'})
-    await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'opportunity.discovery_reviewed',$2::jsonb)",[userId,JSON.stringify({discoveryId:id.data,status:parsed.data.status})])
-    return res.json({discovery:result.rows[0]})
+    const found=await db.query(`SELECT d.id,d.title,d.canonical_url AS "sourceUrl",s.id AS "sourceId",s.source_key AS "sourceKey",s.institution AS "sourceInstitution",s.source_url AS "sourcePage"
+      FROM opportunity_discoveries d JOIN official_sources s ON s.id=d.official_source_id
+      WHERE d.id=$1 AND d.review_status='pending'`,[id.data])
+    if(!found.rowCount)return res.status(404).json({error:'Descoberta pendente não encontrada.'})
+    const item=found.rows[0]
+    if(parsed.data.status==='rejected'){
+      await db.query(`UPDATE opportunity_discoveries SET review_status='rejected',reviewed_by=$1,reviewed_at=NOW() WHERE id=$2`,[userId,id.data])
+      await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'opportunity.discovery_reviewed',$2::jsonb)",[userId,JSON.stringify({discoveryId:id.data,status:'rejected'})])
+      return res.json({discovery:{id:id.data,status:'rejected'}})
+    }
+    let analysis:any=null
+    try{analysis=await analyzeOfficialNotice(item.sourceUrl,item.title)}catch(error){console.warn('Análise da descoberta não concluída:',String(error).slice(0,180))}
+    const dates=Array.isArray(analysis?.dates)?analysis.dates:[]
+    const dateFor=(kind:string)=>{const value=dates.find((d:any)=>d.kind===kind)?.date;return value&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value+'T12:00:00-03:00':null}
+    const startAt=dateFor('application_start'),endAt=dateFor('application_end'),examAt=dateFor('exam')
+    const now=new Date()
+    const status=endAt&&new Date(endAt)<now?'applications_closed':startAt&&endAt&&new Date(startAt)<=now&&new Date(endAt)>=now?'applications_open':'notice_published'
+    const prefix=String(item.title).split(/\\s[-–—]\\s/)[0].trim().slice(0,180)
+    const stateMatch=String(item.title).match(/(?:\\/|,)\\s*([A-Z]{2})\\b/)
+    const sourceKey='auto:'+item.sourceKey+':'+createHash('sha256').update(item.sourceUrl).digest('hex').slice(0,24)
+    const requirements=Array.isArray(analysis?.requirements)?analysis.requirements.map((x:any)=>x.text).filter(Boolean).join('\\n').slice(0,12000):null
+    const result=await db.query(`INSERT INTO opportunities(source_key,official_source_id,institution,position_title,education_level,state_code,municipality,organizer,status,source_url,notice_url,published_at,applications_start_at,applications_end_at,exam_at,salary_text,workload_hours,vacancies,job_description,job_activities,requirements,selection_stages,edital_analysis,verification_note,verified_by,verified_at)
+      VALUES($1,$2,$3,$4,NULL,$5,NULL,$6,$7,$8,$9,NOW(),$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,NULL,NULL)
+      ON CONFLICT(source_key) DO NOTHING RETURNING id,institution,position_title AS "positionTitle",status,notice_url AS "noticeUrl",verified_at AS "verifiedAt"`,
+      [sourceKey,item.sourceId,prefix,String(item.title).slice(0,180),stateMatch?.[1]||null,item.sourceInstitution,status,item.sourcePage,item.sourceUrl,startAt,endAt,examAt,analysis?.salaryText||null,analysis?.workloadHours||null,analysis?.vacancies||null,analysis?.summary||null,analysis?.jobActivities||null,requirements,Array.isArray(analysis?.selectionStages)?analysis.selectionStages.join(' · ').slice(0,12000):null,JSON.stringify(analysis||{extractionStatus:'not_analyzed'})])
+    const opportunity=result.rows[0]|| (await db.query('SELECT id,institution,position_title AS "positionTitle",status,notice_url AS "noticeUrl",verified_at AS "verifiedAt" FROM opportunities WHERE source_key=$1',[sourceKey])).rows[0]
+    await db.query(`UPDATE opportunity_discoveries SET review_status='imported',reviewed_by=$1,reviewed_at=NOW(),metadata=metadata||$2::jsonb WHERE id=$3`,[userId,JSON.stringify({opportunityId:opportunity.id,extractionStatus:analysis?.extractionStatus||'not_analyzed'}),id.data])
+    await db.query("INSERT INTO audit_events(user_id,event_type,metadata) VALUES($1,'opportunity.discovery_imported',$2::jsonb)",[userId,JSON.stringify({discoveryId:id.data,opportunityId:opportunity.id,verified:false})])
+    return res.status(201).json({discovery:{id:id.data,status:'imported'},opportunity,notice:'Oportunidade criada em rascunho administrativo. Ela não aparece no catálogo público até a conferência humana do edital e a validação da situação.'})
   }catch(error){next(error)}
 })
 
