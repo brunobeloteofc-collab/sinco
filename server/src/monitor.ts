@@ -193,6 +193,12 @@ export async function analyzeOfficialNotice(url:string,title:string){
     requirements,documents,dates,selectionStages:stages,contentHash:fetched.hash}
 }
 
+async function mapLimit<T>(items:T[],limit:number,task:(item:T)=>Promise<void>){
+  let next=0
+  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
+    while(true){const index=next++;if(index>=items.length)return;await task(items[index])}
+  }))
+}
 export async function runOpportunityMonitor(){
   const sources=(await db.query(`SELECT id,source_key AS "sourceKey",institution,source_url AS "sourceUrl",source_type AS "sourceType"
     FROM official_sources WHERE active=TRUE AND source_type='exam_board' ORDER BY institution`)).rows as Source[]
@@ -203,11 +209,11 @@ export async function runOpportunityMonitor(){
       AND (a.id IS NOT NULL OR f.user_id IS NOT NULL)
     ORDER BY o.institution,o.position_title LIMIT 250`)).rows as Target[]
   let checked=0,changed=0,updates=0,discovered=0,errors=0
-  for(const source of sources){
+  await mapLimit(sources,4,async source=>{
     try{discovered+=await discoverLinks(source,'Links oficiais encontrados na página da banca.')}catch(e){errors++;console.warn('Falha ao descobrir links',source.sourceKey,String(e).slice(0,160))}
-    await db.query('UPDATE official_sources SET last_checked_at=NOW() WHERE id=$1',[source.id])
-  }
-  for(const target of targets){
+    await db.query('UPDATE official_sources SET last_checked_at=NOW() WHERE id=$1',[source.id]).catch(e=>{errors++;console.warn('Falha ao registrar checagem da banca',source.sourceKey,String(e).slice(0,120))})
+  })
+  await mapLimit(targets,6,async target=>{
     const urls=[target.noticeUrl||target.sourceUrl].filter((v):v is string=>Boolean(v))
     for(const url of urls){
       try{
@@ -230,7 +236,7 @@ export async function runOpportunityMonitor(){
         await db.query(`UPDATE opportunity_monitor_snapshots SET content_hash=$3,checked_at=NOW(),http_status=$4,content_excerpt=$5,etag=$6,last_modified=$7 WHERE opportunity_id=$1 AND source_url=$2`,[target.id,url,fetched.hash,fetched.status,fetched.excerpt,fetched.etag,fetched.lastModified])
       }catch(e){errors++;console.warn('Falha ao monitorar concurso',target.id,String(e).slice(0,180))}
     }
-  }
+  })
   return {sourcesChecked:sources.length,opportunitiesMonitored:targets.length,documentsChecked:checked,changesDetected:changed,notificationsCreated:updates,newDiscoveries:discovered,errors,completedAt:new Date().toISOString()}
 }
 
