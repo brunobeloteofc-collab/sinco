@@ -889,6 +889,9 @@ app.get('/api/applications', async (req,res,next)=>{
     if(!userId)return res.status(401).json({error:'Entre na sua conta para ver seus concursos acompanhados.'})
     const result=await db.query(`
       SELECT a.id,a.status,a.applied_at AS "appliedAt",a.notes,a.edital_analysis AS "editalAnalysis",
+        a.candidate_registration_number AS "candidateRegistrationNumber",a.candidate_name AS "candidateName",
+        a.result_status AS "resultStatus",a.result_rank AS "resultRank",
+        COALESCE((SELECT json_agg(json_build_object('id',u.id,'type',u.update_type,'title',u.title,'summary',u.summary,'sourceUrl',u.source_url,'detectedAt',u.detected_at,'readAt',u.read_at) ORDER BY u.detected_at DESC) FROM user_application_updates u WHERE u.application_id=a.id),'[]'::json) AS updates,
         o.id AS "opportunityId",o.institution,o.position_title AS "positionTitle",o.education_level AS "educationLevel",
         o.state_code AS state,o.municipality,o.organizer,o.status AS "opportunityStatus",o.source_url AS "sourceUrl",
         o.notice_url AS "noticeUrl",o.applications_start_at AS "applicationsStartAt",o.applications_end_at AS "applicationsEndAt",
@@ -950,6 +953,19 @@ app.post('/api/opportunities/:id/apply',async(req,res,next)=>{
     return res.status(inserted.rowCount?201:200).json({application:{id:application.id,opportunityId:parsed.data,alreadyTracked:!inserted.rowCount,checklist:checklist.rows,calendarDatesAdded:inserted.rowCount? [item.applicationsStartAt,item.applicationsEndAt,item.examAt].filter(Boolean).length:0},notice:'O acompanhamento foi ativado. As datas e documentos devem ser conferidos no edital oficial; o PDF integral ainda não foi analisado automaticamente.'})
   }catch(error){await client.query('ROLLBACK').catch(()=>{});next(error)}
   finally{client.release()}
+})
+
+app.patch('/api/applications/:applicationId/candidate',async(req,res,next)=>{
+  try{
+    const userId=await resolveUserId(req.cookies[cookieName])
+    if(!userId)return res.status(401).json({error:'Entre na sua conta para atualizar os dados da inscrição.'})
+    const id=z.string().uuid().safeParse(req.params.applicationId)
+    const parsed=z.object({candidateRegistrationNumber:z.string().trim().max(120).nullable().optional(),candidateName:z.string().trim().max(160).nullable().optional()}).strict().refine(v=>Object.keys(v).length>0).safeParse(req.body)
+    if(!id.success||!parsed.success)return res.status(400).json({error:'Dados do candidato inválidos.'})
+    const result=await db.query(`UPDATE user_applications SET candidate_registration_number=COALESCE($1,candidate_registration_number),candidate_name=COALESCE($2,candidate_name),updated_at=NOW() WHERE id=$3 AND user_id=$4 RETURNING id,candidate_registration_number AS "candidateRegistrationNumber",candidate_name AS "candidateName"`,[parsed.data.candidateRegistrationNumber??null,parsed.data.candidateName??null,id.data,userId])
+    if(!result.rowCount)return res.status(404).json({error:'Acompanhamento não encontrado.'})
+    return res.json({application:result.rows[0]})
+  }catch(error){next(error)}
 })
 
 app.patch('/api/applications/checklist/:itemId',async(req,res,next)=>{
