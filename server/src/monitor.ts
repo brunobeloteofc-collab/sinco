@@ -218,7 +218,7 @@ async function enrichVerifiedOpportunities(){
   const pending=(await db.query(`SELECT id,position_title AS "positionTitle",notice_url AS "noticeUrl"
     FROM opportunities WHERE verified_at IS NOT NULL AND notice_url IS NOT NULL
       AND (edital_analysis IS NULL OR edital_analysis='{}'::jsonb)
-    ORDER BY verified_at DESC LIMIT 10`)).rows
+    ORDER BY CASE WHEN notice_url ILIKE '%conhecimento.fgv.br%' THEN 0 WHEN notice_url ILIKE '%cebraspe.org.br%' THEN 1 WHEN notice_url ILIKE '%institutomais.org.br%' THEN 2 ELSE 3 END,verified_at DESC LIMIT 10`)).rows
   let enriched=0,errors=0
   await mapLimit(pending,2,async item=>{
     try{
