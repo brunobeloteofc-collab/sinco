@@ -60,7 +60,7 @@ async function summarize(oldText:string,newText:string,kind:string,title:string)
       const response=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({messages:[
         {role:'system',content:'Você compara versões de documentos oficiais de concursos. Identifique somente diferenças demonstráveis entre os trechos. Não invente mudanças. Responda em português do Brasil, até 100 palavras, com itens: O que mudou; possível impacto ao candidato; o que conferir no documento oficial. Se os trechos não permitirem concluir, diga isso.'},
         {role:'user',content:`Concurso: ${title}\nTipo provável: ${kind}\nVERSÃO ANTERIOR:\n${oldText.slice(0,5000)}\nVERSÃO ATUAL:\n${newText.slice(0,5000)}`}
-      ],max_tokens:450}),signal:AbortSignal.timeout(25000)})
+      ],chat_template_kwargs:{enable_thinking:false},max_tokens:450}),signal:AbortSignal.timeout(25000)})
       const payload:any=await response.json();const result=payload?.result
       const message=result?.choices?.[0]?.message
   const candidate=typeof result==='string'?result:result?.response||result?.output||result?.output_text||message?.content||message?.reasoning_content||message?.reasoning||result?.choices?.[0]?.text
@@ -188,7 +188,7 @@ export async function analyzeOfficialNotice(url:string,title:string){
   const response=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({messages:[
     {role:'system',content:'Você é um extrator de informações de editais de concursos públicos brasileiros. Use exclusivamente o texto fornecido. Não deduza nem complete lacunas. Responda APENAS JSON válido, sem Markdown, no formato: {"summary":string,"educationLevel":string|null,"educationEvidence":string|null,"benefits":string|null,"benefitsEvidence":string|null,"salaryText":string|null,"salaryEvidence":string|null,"workloadHours":number|null,"workloadEvidence":string|null,"vacancies":string|null,"vacanciesEvidence":string|null,"jobActivities":string|null,"activitiesEvidence":string|null,"requirements":[{"text":string,"evidence":string}],"documents":[{"title":string,"required":boolean,"condition":string|null,"evidence":string}],"dates":[{"label":string,"date":"YYYY-MM-DD","kind":"application_start|application_end|exam|fee|result|other","evidence":string}],"selectionStages":[{"text":string,"evidence":string}]}. Em cada campo, inclua somente dado expresso no edital e evidência literal curta copiada do texto. Se não encontrar, use null ou array vazio. Não confunda publicação com prazo de inscrição. Datas devem ser datas completas do ano indicado.'},
     {role:'user',content:`Concurso: ${title}\nDocumento oficial extraído:\n${fetched.text.slice(0,18000)}`}
-  ],max_tokens:1600}),signal:AbortSignal.timeout(60000)})
+  ],chat_template_kwargs:{enable_thinking:false},max_tokens:1600}),signal:AbortSignal.timeout(60000)})
   const payload:any=await response.json()
   if(!response.ok||payload.success===false){
     const providerError=payload.errors?.map((item:any)=>item.message).filter(Boolean).join('; ')||'sem detalhe informado'
