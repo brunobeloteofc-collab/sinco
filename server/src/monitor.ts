@@ -1,0 +1,160 @@
+import { createHash, createPublicKey, verify as verifySignature } from 'node:crypto'
+import { db } from './db.js'
+
+const MAX_BYTES = 8 * 1024 * 1024
+const REQUEST_TIMEOUT = 20000
+const USER_AGENT = 'SinCo-ConcursoMonitor/1.0 (+https://sinco-9wjf.onrender.com)'
+type Source = {id:string;sourceKey:string;institution:string;sourceUrl:string;sourceType:string}
+type Target = {id:string;institution:string;positionTitle:string;sourceUrl:string;noticeUrl:string|null}
+type Fetched = {url:string;status:number;text:string;excerpt:string;etag:string|null;lastModified:string|null;hash:string;contentType:string}
+const clean = (s:string) => s.replace(/\u0000/g,' ').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim()
+const hash = (s:string) => createHash('sha256').update(s).digest('hex')
+function htmlText(html:string) {
+  return clean(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,' ').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,' ').replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>'))
+}
+function canonical(raw:string,base:string) {
+  try { const u=new URL(raw,base); if(u.protocol!=='https:')return null;u.hash='';['utm_source','utm_medium','utm_campaign','fbclid','gclid'].forEach(k=>u.searchParams.delete(k));return u.toString() } catch{return null}
+}
+async function fetchOfficial(url:string):Promise<Fetched|null>{
+  const parsed=new URL(url); if(parsed.protocol!=='https:')return null
+  const response=await fetch(url,{redirect:'follow',headers:{'user-agent':USER_AGENT,'accept':'text/html,application/pdf,application/xhtml+xml,*/*;q=0.5'},signal:AbortSignal.timeout(REQUEST_TIMEOUT)})
+  const finalUrl=new URL(response.url)
+  if(finalUrl.protocol!=='https:'||finalUrl.hostname!==parsed.hostname)return null
+  if(!response.ok)return {url:response.url,status:response.status,text:'',excerpt:'',etag:response.headers.get('etag'),lastModified:response.headers.get('last-modified'),hash:hash('http:'+response.status),contentType:response.headers.get('content-type')||''}
+  const length=Number(response.headers.get('content-length')||0);if(length>MAX_BYTES)return null
+  const buffer=Buffer.from(await response.arrayBuffer());if(buffer.byteLength>MAX_BYTES)return null
+  const contentType=response.headers.get('content-type')||''
+  let text=''
+  if(contentType.includes('pdf')||url.toLowerCase().includes('.pdf')){
+    try{
+      const pdfjs=await import('pdfjs-dist/legacy/build/pdf.mjs')
+      const pdf=await pdfjs.getDocument({data:new Uint8Array(buffer),useSystemFonts:true,disableFontFace:true}).promise
+      const pages:string[]=[]
+      for(let n=1;n<=Math.min(pdf.numPages,100);n++){const page=await pdf.getPage(n);const content=await page.getTextContent();pages.push(content.items.map((item:any)=>item.str||'').join(' '))}
+      text=clean(pages.join('\n'))
+    }catch(error){console.warn('PDF não pôde ser extraído:',url,String(error).slice(0,180));text=''}
+  } else text=htmlText(buffer.toString('utf8'))
+  return {url:response.url,status:response.status,text,excerpt:text.slice(0,12000),etag:response.headers.get('etag'),lastModified:response.headers.get('last-modified'),hash:hash(text||buffer.toString('base64')),contentType}
+}
+function classify(text:string):'correction'|'schedule_changed'|'result_published'|'approval_list'|'notice_changed'|'other'{
+  const t=text.toLowerCase()
+  if(/resultado final|resultado preliminar|classifica[cç][aã]o final|lista de aprovados/.test(t))return 'approval_list'
+  if(/resultado|gabarito|nota preliminar|nota definitiva/.test(t))return 'result_published'
+  if(/retifica[cç][aã]o|retificar|altera[cç][aã]o do edital/.test(t))return 'correction'
+  if(/cronograma|novo prazo|prorroga[cç][aã]o|data da prova|datas? das? provas?/.test(t))return 'schedule_changed'
+  if(/edital|concurso|processo seletivo/.test(t))return 'notice_changed'
+  return 'other'
+}
+async function summarize(oldText:string,newText:string,kind:string,title:string) {
+  const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN,model=process.env.CLOUDFLARE_TEXT_MODEL
+  if(account&&token&&model&&oldText&&newText){
+    try{
+      const response=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({messages:[
+        {role:'system',content:'Você compara versões de documentos oficiais de concursos. Identifique somente diferenças demonstráveis entre os trechos. Não invente mudanças. Responda em português do Brasil, até 100 palavras, com itens: O que mudou; possível impacto ao candidato; o que conferir no documento oficial. Se os trechos não permitirem concluir, diga isso.'},
+        {role:'user',content:`Concurso: ${title}\nTipo provável: ${kind}\nVERSÃO ANTERIOR:\n${oldText.slice(0,5000)}\nVERSÃO ATUAL:\n${newText.slice(0,5000)}`}
+      ],max_tokens:450}),signal:AbortSignal.timeout(25000)})
+      const payload:any=await response.json();const result=payload?.result
+      const answer=typeof result?.response==='string'?result.response:typeof result?.output_text==='string'?result.output_text:null
+      if(response.ok&&payload.success&&answer?.trim())return answer.trim().slice(0,1600)
+    }catch(error){console.warn('Resumo IA indisponível:',String(error).slice(0,160))}
+  }
+  return kind==='correction'?'O conteúdo da página ou do edital foi alterado. Confira a retificação oficial, compare os itens modificados e verifique se houve mudança em requisitos, prazos, provas ou documentação.':
+    kind==='schedule_changed'?'Foi detectada alteração em uma publicação que pode afetar o cronograma. Confira as datas, horários, locais e prazos diretamente na fonte oficial.':
+    kind==='approval_list'?'Foi detectada uma publicação com indícios de lista de aprovados ou classificação. Consulte a lista oficial e localize seu nome e número de inscrição.':
+    kind==='result_published'?'Foi detectada uma publicação relacionada a resultados. Consulte a fonte oficial para conferir notas, gabaritos e prazos de recurso.':
+    'A página oficial vinculada ao concurso foi modificada. Abra a publicação e confira o conteúdo atualizado.'
+}
+async function discoverLinks(source:Source,htmlExcerpt:string){
+  const response=await fetch(source.sourceUrl,{headers:{'user-agent':USER_AGENT,'accept':'text/html'},signal:AbortSignal.timeout(REQUEST_TIMEOUT)})
+  if(!response.ok)return 0
+  const html=(await response.text()).slice(0,2_000_000)
+  const base=new URL(source.sourceUrl);const matches=[...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+  let added=0
+  for(const m of matches){
+    const url=canonical(m[1],source.sourceUrl);if(!url)continue
+    const u=new URL(url);if(u.hostname!==base.hostname)continue
+    const title=clean(m[2].replace(/<[^>]+>/g,' ')).slice(0,300)
+    const candidate=(title+' '+u.pathname).toLowerCase()
+    if(!/(concurso|processo[-_ ]seletivo|edital|selecao|seleção|certame|residencia|residência)/.test(candidate)||title.length<5)continue
+    const result=await db.query(`INSERT INTO opportunity_discoveries(official_source_id,canonical_url,title,snippet,content_hash)
+      VALUES($1,$2,$3,$4,$5) ON CONFLICT(canonical_url) DO UPDATE SET last_seen_at=NOW(),title=EXCLUDED.title
+      RETURNING (xmax=0) AS inserted`,[source.id,url,title,htmlExcerpt.slice(0,500),hash(title+' '+url)])
+    if(result.rows[0]?.inserted)added++
+  }
+  return added
+}
+async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:string,contentHash:string){
+  const apps=await db.query(`SELECT a.id,a.user_id,u.email,u.display_name
+    FROM user_applications a JOIN users u ON u.id=a.user_id
+    WHERE a.opportunity_id=$1 AND a.status NOT IN ('withdrawn','rejected')`,[target.id])
+  let count=0
+  for(const app of apps.rows){
+    const duplicate=await db.query(`SELECT 1 FROM user_application_updates WHERE application_id=$1 AND metadata->>'contentHash'=$2 LIMIT 1`,[app.id,contentHash])
+    if(duplicate.rowCount)continue
+    const title=kind==='correction'?'Retificação detectada':kind==='approval_list'?'Possível lista de aprovados publicada':kind==='result_published'?'Publicação de resultado detectada':kind==='schedule_changed'?'Alteração de cronograma detectada':'Atualização em publicação oficial'
+    await db.query(`INSERT INTO user_application_updates(application_id,update_type,title,summary,source_url,metadata)
+      VALUES($1,$2,$3,$4,$5,$6::jsonb)`,[app.id,kind,title,summary,sourceUrl,JSON.stringify({contentHash,automated:true,needsOfficialConfirmation:true})])
+    await db.query(`INSERT INTO user_notifications(user_id,category,title,body,target_url)
+      VALUES($1,'opportunities',$2,$3,$4)`,[app.user_id,title,`${target.positionTitle} — ${summary}`,sourceUrl])
+    count++
+  }
+  return count
+}
+export async function runOpportunityMonitor(){
+  const sources=(await db.query(`SELECT id,source_key AS "sourceKey",institution,source_url AS "sourceUrl",source_type AS "sourceType"
+    FROM official_sources WHERE active=TRUE AND source_type='exam_board' ORDER BY institution`)).rows as Source[]
+  const targets=(await db.query(`SELECT DISTINCT o.id,o.institution,o.position_title AS "positionTitle",o.source_url AS "sourceUrl",o.notice_url AS "noticeUrl"
+    FROM opportunities o LEFT JOIN user_applications a ON a.opportunity_id=o.id
+    LEFT JOIN opportunity_favorites f ON f.opportunity_id=o.id
+    WHERE o.verified_at IS NOT NULL AND o.status NOT IN ('completed','cancelled')
+      AND (a.id IS NOT NULL OR f.user_id IS NOT NULL)
+    ORDER BY o.institution,o.position_title LIMIT 250`)).rows as Target[]
+  let checked=0,changed=0,updates=0,discovered=0,errors=0
+  for(const source of sources){
+    try{discovered+=await discoverLinks(source,'Links oficiais encontrados na página da banca.')}catch(e){errors++;console.warn('Falha ao descobrir links',source.sourceKey,String(e).slice(0,160))}
+    await db.query('UPDATE official_sources SET last_checked_at=NOW() WHERE id=$1',[source.id])
+  }
+  for(const target of targets){
+    const urls=[...new Set([target.noticeUrl,target.sourceUrl].filter((v):v is string=>Boolean(v)))]
+    for(const url of urls){
+      try{
+        const fetched=await fetchOfficial(url);if(!fetched)continue
+        checked++
+        const previous=await db.query('SELECT content_hash AS "contentHash",content_excerpt AS "contentExcerpt" FROM opportunity_monitor_snapshots WHERE opportunity_id=$1 AND source_url=$2',[target.id,url])
+        if(!previous.rowCount){
+          await db.query(`INSERT INTO opportunity_monitor_snapshots(opportunity_id,source_url,content_hash,checked_at,http_status,content_excerpt)
+            VALUES($1,$2,$3,NOW(),$4,$5) ON CONFLICT(opportunity_id,source_url) DO UPDATE SET content_hash=EXCLUDED.content_hash,checked_at=NOW(),http_status=EXCLUDED.http_status,content_excerpt=EXCLUDED.content_excerpt`,[target.id,url,fetched.hash,fetched.status,fetched.excerpt])
+          continue
+        }
+        if(previous.rows[0].contentHash===fetched.hash){
+          await db.query('UPDATE opportunity_monitor_snapshots SET checked_at=NOW(),http_status=$3,etag=$4,last_modified=$5 WHERE opportunity_id=$1 AND source_url=$2',[target.id,url,fetched.status,fetched.etag,fetched.lastModified])
+          continue
+        }
+        changed++
+        const kind=classify(fetched.text)
+        const summary=await summarize(previous.rows[0].contentExcerpt||'',fetched.excerpt,kind,target.positionTitle)
+        updates+=await writeUpdate(target,kind,summary,url,fetched.hash)
+        await db.query(`UPDATE opportunity_monitor_snapshots SET content_hash=$3,checked_at=NOW(),http_status=$4,content_excerpt=$5,etag=$6,last_modified=$7 WHERE opportunity_id=$1 AND source_url=$2`,[target.id,url,fetched.hash,fetched.status,fetched.excerpt,fetched.etag,fetched.lastModified])
+      }catch(e){errors++;console.warn('Falha ao monitorar concurso',target.id,String(e).slice(0,180))}
+    }
+  }
+  return {sourcesChecked:sources.length,opportunitiesMonitored:targets.length,documentsChecked:checked,changesDetected:changed,notificationsCreated:updates,newDiscoveries:discovered,errors,completedAt:new Date().toISOString()}
+}
+
+export async function verifyGithubMonitorToken(token:string){
+  try{
+    const parts=token.split('.');if(parts.length!==3)return false
+    const header=JSON.parse(Buffer.from(parts[0],'base64url').toString('utf8'))
+    const claims=JSON.parse(Buffer.from(parts[1],'base64url').toString('utf8'))
+    if(header.alg!=='RS256'||!header.kid)return false
+    if(claims.iss!=='https://token.actions.githubusercontent.com'||claims.aud!=='sinco-monitor')return false
+    if(claims.repository!=='brunobeloteofc-collab/sinco'||claims.ref!=='refs/heads/main')return false
+    if(!['schedule','workflow_dispatch'].includes(claims.event)||!String(claims.workflow_ref||'').startsWith('brunobeloteofc-collab/sinco/.github/workflows/monitor-opportunities.yml@refs/heads/main'))return false
+    if(Number(claims.exp)*1000<Date.now()||Number(claims.nbf)*1000>Date.now()+30000)return false
+    const jwks:any=await (await fetch('https://token.actions.githubusercontent.com/.well-known/jwks',{signal:AbortSignal.timeout(10000)})).json()
+    const jwk=jwks.keys?.find((key:any)=>key.kid===header.kid);if(!jwk)return false
+    const key=createPublicKey({key:jwk,format:'jwk'})
+    const valid=verifySignature('RSA-SHA256',Buffer.from(parts[0]+'.'+parts[1]),key,Buffer.from(parts[2],'base64url'))
+    return valid
+  }catch{return false}
+}
