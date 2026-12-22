@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { Search, Bookmark, RefreshCw, ExternalLink, CalendarDays, ClipboardCheck, CheckCircle2, Circle, ArrowUpRight, Sparkles, FileText, X, BriefcaseBusiness, GraduationCap, MapPin, Clock3 } from 'lucide-react'
+import { Search, Bookmark, RefreshCw, ExternalLink, CalendarDays, ClipboardCheck, CheckCircle2, Sparkles, FileText, X, BriefcaseBusiness, GraduationCap, MapPin, Clock3, Wallet, Users, ListChecks, Building2, BookOpen, BellRing, ShieldCheck } from 'lucide-react'
 import { sincoApi, type Opportunity } from '../lib/api'
 
 type Props={onClose:()=>void;authenticated:boolean}
@@ -26,6 +26,8 @@ export default function OpportunityDialog({onClose,authenticated}:Props){
  const [error,setError]=useState('')
  const [message,setMessage]=useState('')
  const [selected,setSelected]=useState<string|null>(null)
+ const [detail,setDetail]=useState<Record<string,any>|null>(null)
+ const [detailBusy,setDetailBusy]=useState(false)
  const [actionBusy,setActionBusy]=useState<string|null>(null)
  const [checkBusy,setCheckBusy]=useState<string|null>(null)
  async function load(){
@@ -42,7 +44,8 @@ export default function OpportunityDialog({onClose,authenticated}:Props){
  useEffect(()=>{const t=window.setTimeout(load,180);return()=>window.clearTimeout(t)},[filters.q,filters.state,filters.status])
  useEffect(()=>{loadPersonal()},[authenticated])
  const trackedIds=useMemo(()=>new Set(applications.map(a=>String(a.opportunityId))),[applications])
- const visibleApplications=applications.filter(a=>!selected||String(a.id)===selected)
+
+ async function openDetails(item:Opportunity){setDetailBusy(true);setDetail(item as unknown as Record<string,any>);try{const result=await sincoApi.opportunity(item.id);setDetail(result.opportunity)}catch(e){setError(e instanceof Error?e.message:'Não foi possível carregar os detalhes deste concurso.')}finally{setDetailBusy(false)}}
  async function favorite(id:string){if(!authenticated){setError('Entre na sua conta para salvar concursos.');return}try{if(saved.includes(id)){await sincoApi.removeOpportunityFavorite(id);setSaved(v=>v.filter(x=>x!==id))}else{await sincoApi.addOpportunityFavorite(id);setSaved(v=>[...v,id])}}catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar o concurso.')}}
  async function activate(item:Opportunity){
   if(!authenticated){setError('Entre na sua conta para ativar o acompanhamento automático.');return}
@@ -73,8 +76,8 @@ export default function OpportunityDialog({onClose,authenticated}:Props){
   {tab==='discover'?<>
    <div className="opportunity-searchbar"><label><Search size={17}/><input value={filters.q} onChange={e=>setFilters(v=>({...v,q:e.target.value}))} placeholder="Pesquise por cargo, órgão ou banca"/></label><select value={filters.state} onChange={e=>setFilters(v=>({...v,state:e.target.value}))}><option value="">Todos os estados</option>{['SP','MG','MS','GO','PR','RJ','DF','BA','SC','RS'].map(s=><option key={s}>{s}</option>)}</select><select value={filters.status} onChange={e=>setFilters(v=>({...v,status:e.target.value}))}><option value="">Todas as situações</option>{Object.entries(statusNames).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
    <div className="opportunity-section-heading"><div><span className="eyebrow">VITRINE SINCO</span><h2>{filters.status==='applications_open'?'Inscrições abertas':filters.status?'Concursos e processos seletivos':'Todas as oportunidades'}</h2><p>Explore os editais, confira a fonte oficial e acompanhe suas inscrições.</p></div><span className="opportunity-live"><i/> Fontes oficiais cadastradas</span></div>
-   {busy?<div className="opportunity-loading">Carregando oportunidades verificadas...</div>:items.length?<div className="opportunity-catalog">{items.map((item,index)=><article className="opportunity-poster" key={item.id} style={{'--poster-image':`url("${coverFor(item,index)}")`} as CSSProperties}>
-    <div className="poster-image"><span className="poster-status">{statusNames[item.status]||item.status}</span><button className={'poster-save '+(saved.includes(item.id)?'is-saved':'')} onClick={()=>favorite(item.id)} aria-label="Salvar concurso"><Bookmark size={16}/></button><div className="poster-overlay"><span className="poster-agency">{item.institution}</span><h3>{item.positionTitle}</h3><div className="poster-meta"><span><MapPin size={12}/>{item.municipality||item.state||'Brasil'}</span><span><GraduationCap size={12}/>{item.educationLevel||'Ver edital'}</span></div><div className="poster-deadline">{item.applicationsEndAt?'Inscrições até '+date(item.applicationsEndAt):'Prazo: consultar edital'}</div><div className="poster-actions">{safeUrl(item.noticeUrl||item.sourceUrl)&&<a href={safeUrl(item.noticeUrl||item.sourceUrl)!} target="_blank" rel="noreferrer">Ver edital <ExternalLink size={13}/></a>}<button disabled={!!actionBusy||trackedIds.has(item.id)} onClick={()=>activate(item)}>{trackedIds.has(item.id)?'ACOMPANHANDO':actionBusy===item.id?'ATIVANDO...':'ME INSCREVI'}</button></div></div></div>
+   {busy?<div className="opportunity-loading">Carregando oportunidades verificadas...</div>:items.length?<div className="opportunity-catalog">{items.map((item,index)=><article className="opportunity-poster" key={item.id} onClick={()=>openDetails(item)} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openDetails(item)}}} style={{'--poster-image':`url("${coverFor(item,index)}")`} as CSSProperties}>
+    <div className="poster-image"><span className="poster-status">{statusNames[item.status]||item.status}</span><button className={'poster-save '+(saved.includes(item.id)?'is-saved':'')} onClick={e=>{e.stopPropagation();favorite(item.id)}} aria-label="Salvar concurso"><Bookmark size={16}/></button><div className="poster-overlay"><span className="poster-agency">{item.institution}</span><h3>{item.positionTitle}</h3><div className="poster-meta"><span><MapPin size={12}/>{item.municipality||item.state||'Brasil'}</span><span><GraduationCap size={12}/>{item.educationLevel||'Ver edital'}</span></div><div className="poster-deadline">{item.applicationsEndAt?'Inscrições até '+date(item.applicationsEndAt):'Prazo: consultar edital'} <span className="poster-details-hint">· Ver detalhes completos</span></div><div className="poster-actions">{safeUrl(item.noticeUrl||item.sourceUrl)&&<a href={safeUrl(item.noticeUrl||item.sourceUrl)!} target="_blank" rel="noreferrer">Ver edital <ExternalLink size={13}/></a>}<button disabled={!!actionBusy||trackedIds.has(item.id)} onClick={e=>{e.stopPropagation();activate(item)}}>{trackedIds.has(item.id)?'ACOMPANHANDO':actionBusy===item.id?'ATIVANDO...':'ME INSCREVI'}</button></div></div></div>
    </article>)}</div>:<div className="opportunity-empty"><BriefcaseBusiness size={30}/><strong>Nenhuma oportunidade encontrada</strong><p>Não há concursos verificados para os filtros selecionados neste momento.</p><button onClick={()=>setFilters({q:'',state:'',status:''})}>Limpar filtros</button></div>}
   </>:<div className="tracked-layout">
    <div className="tracked-list"><div className="opportunity-section-heading"><div><span className="eyebrow">SUA JORNADA</span><h2>Concursos que você ativou</h2><p>Checklist, prazos e próximos passos em um só lugar.</p></div></div>
@@ -88,5 +91,31 @@ export default function OpportunityDialog({onClose,authenticated}:Props){
     {safeUrl(currentApplication.noticeUrl)&&<a className="application-official-link" href={safeUrl(currentApplication.noticeUrl)!} target="_blank" rel="noreferrer">Abrir edital oficial <ExternalLink size={14}/></a>}
    </div>}
   </div>}
+  {detail&&<div className="contest-detail-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setDetail(null)}}><section className="contest-detail-modal" role="dialog" aria-modal="true" aria-labelledby="contest-detail-title">
+   <header className="contest-detail-hero" style={{'--detail-image':`url("${coverFor(detail as Opportunity,0)}")`} as CSSProperties}>
+    <button className="contest-detail-close" onClick={()=>setDetail(null)} aria-label="Fechar detalhes"><X size={20}/></button><span className="contest-detail-status">{statusNames[detail.status]||detail.status}</span>
+    <div className="contest-detail-title"><span>{detail.institution}</span><h2 id="contest-detail-title">{detail.positionTitle}</h2><p><MapPin size={14}/>{detail.municipality||detail.state||'Brasil'} <i/> <GraduationCap size={14}/>{detail.educationLevel||'Escolaridade conforme edital'}</p></div>
+   </header>
+   <div className="contest-detail-body">
+    <div className="contest-detail-main">
+     <div className="contest-detail-highlights">
+      <div><Wallet/><small>Remuneração</small><strong>{detail.salaryText||((detail.salaryMin||detail.salaryMax)?[detail.salaryMin,detail.salaryMax].filter(Boolean).map((v:any)=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})).join(' a ')):'Consultar edital'}</strong></div>
+      <div><Clock3/><small>Jornada de trabalho</small><strong>{detail.workloadHours?detail.workloadHours+' horas semanais':'Consultar edital'}</strong></div>
+      <div><Users/><small>Vagas</small><strong>{detail.vacancies??'Consultar edital'}</strong></div>
+      <div><CalendarDays/><small>Prova</small><strong>{date(detail.examAt)}</strong></div>
+     </div>
+     <section className="contest-detail-section"><h3><BriefcaseBusiness/> O que faz quem ocupa o cargo?</h3><p>{detail.jobActivities||detail.jobDescription||'As atribuições detalhadas deste cargo ainda não foram estruturadas no cadastro. Consulte o edital e a legislação da carreira para conhecer as atividades, responsabilidades e competências.'}</p></section>
+     <section className="contest-detail-section"><h3><ListChecks/> Requisitos para posse</h3><p>{detail.requirements||'Consulte o edital para confirmar escolaridade, registro profissional, habilitações, idade mínima e demais requisitos.'}</p></section>
+     <section className="contest-detail-section"><h3><Building2/> Órgão e lotação</h3><p>{detail.organizer||detail.institution}{detail.municipality?' · '+detail.municipality:''}{detail.state?' · '+detail.state:''}</p></section>
+     <section className="contest-detail-section"><h3><BookOpen/> Etapas e conteúdo</h3><p>{detail.selectionStages||'As etapas do certame e o conteúdo programático devem ser conferidos no edital oficial.'}</p></section>
+     {detail.benefits&&<section className="contest-detail-section"><h3><ShieldCheck/> Benefícios</h3><p>{detail.benefits}</p></section>}
+     {detailBusy&&<p className="contest-detail-loading">Carregando informações complementares...</p>}
+    </div>
+    <aside className="contest-detail-aside"><div className="contest-detail-timeline"><span className="eyebrow">CALENDÁRIO DO EDITAL</span><p><small>Publicação</small><strong>{date(detail.publishedAt)}</strong></p><p><small>Início das inscrições</small><strong>{date(detail.applicationsStartAt)}</strong></p><p><small>Fim das inscrições</small><strong>{date(detail.applicationsEndAt)}</strong></p><p><small>Data da prova</small><strong>{date(detail.examAt)}</strong></p></div>
+     <div className="contest-detail-actions">{safeUrl(detail.noticeUrl||detail.sourceUrl)&&<a href={safeUrl(detail.noticeUrl||detail.sourceUrl)!} target="_blank" rel="noreferrer"><ExternalLink size={15}/> Edital e página oficial</a>}<button disabled={!!actionBusy||trackedIds.has(detail.id)} onClick={()=>activate(detail as Opportunity)}>{trackedIds.has(detail.id)?<><CheckCircle2/> INSCRIÇÃO ACOMPANHADA</>:'ME INSCREVI'}</button><button className="detail-save" onClick={()=>favorite(detail.id)}><Bookmark size={15}/>{saved.includes(detail.id)?'Salvo nos favoritos':'Salvar concurso'}</button></div>
+     <p className="contest-detail-disclaimer"><BellRing size={14}/> Dados complementares só serão apresentados como confirmados quando constarem de fonte oficial. Campos ausentes permanecem sinalizados para conferência.</p>
+    </aside>
+   </div>
+  </section></div>}
  </section>
 }
