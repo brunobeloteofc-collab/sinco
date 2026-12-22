@@ -34,8 +34,17 @@ jobs:
           MONITOR_TOKEN: ${{ steps.token.outputs.jwt }}
           SINCO_URL: https://sinco-9wjf.onrender.com
         run: |
-          curl --fail --silent --show-error --max-time 600 \
-            -X POST "$SINCO_URL/api/internal/monitor/opportunities" \
-            -H "Authorization: Bearer $MONITOR_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d '{}' | tee monitor-result.json
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error --max-time 600 \
+              -X POST "$SINCO_URL/api/internal/monitor/opportunities" \
+              -H "Authorization: Bearer $MONITOR_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{}' -o monitor-result.json; then
+              cat monitor-result.json
+              exit 0
+            fi
+            echo "SinCo ainda está atualizando; nova tentativa $attempt/12 em 15 segundos."
+            sleep 15
+          done
+          echo "Não foi possível executar o monitoramento após as tentativas."
+          exit 1
