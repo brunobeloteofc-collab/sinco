@@ -83,7 +83,7 @@ async function discoverLinks(source:Source,htmlExcerpt:string){
   }
   return added
 }
-async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:string,contentHash:string){
+async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:string,contentHash:string,currentText:string){
   const apps=await db.query(`SELECT a.id,a.user_id,u.email,u.display_name,a.candidate_registration_number AS "candidateRegistrationNumber",a.candidate_name AS "candidateName"
     FROM user_applications a JOIN users u ON u.id=a.user_id
     WHERE a.opportunity_id=$1 AND a.status NOT IN ('withdrawn','rejected')`,[target.id])
@@ -94,7 +94,7 @@ async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:st
     const title=kind==='correction'?'Retificação detectada':kind==='approval_list'?'Possível lista de aprovados publicada':kind==='result_published'?'Publicação de resultado detectada':kind==='schedule_changed'?'Alteração de cronograma detectada':'Atualização em publicação oficial'
     let personalSummary=summary,matchedName=false,detectedRank:number|null=null,matchedStatus:'approved'|'rejected'|null=null
     if(['approval_list','result_published'].includes(kind)){
-      const fullText=(await db.query('SELECT content_excerpt FROM opportunity_monitor_snapshots WHERE opportunity_id=$1 AND source_url=$2',[target.id,sourceUrl])).rows[0]?.content_excerpt||''
+      const fullText=currentText
       const hay=fullText.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()
       const candidates=[app.candidateRegistrationNumber,app.candidateName].filter((v:any)=>typeof v==='string'&&v.trim().length>=4)
       for(const candidate of candidates){
@@ -157,7 +157,7 @@ export async function runOpportunityMonitor(){
         changed++
         const kind=classify(fetched.text)
         const summary=await summarize(previous.rows[0].contentExcerpt||'',fetched.excerpt,kind,target.positionTitle)
-        updates+=await writeUpdate(target,kind,summary,url,fetched.hash)
+        updates+=await writeUpdate(target,kind,summary,url,fetched.hash,fetched.excerpt)
         await db.query(`UPDATE opportunity_monitor_snapshots SET content_hash=$3,checked_at=NOW(),http_status=$4,content_excerpt=$5,etag=$6,last_modified=$7 WHERE opportunity_id=$1 AND source_url=$2`,[target.id,url,fetched.hash,fetched.status,fetched.excerpt,fetched.etag,fetched.lastModified])
       }catch(e){errors++;console.warn('Falha ao monitorar concurso',target.id,String(e).slice(0,180))}
     }
