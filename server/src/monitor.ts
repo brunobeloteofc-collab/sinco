@@ -124,6 +124,38 @@ async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:st
   }
   return count
 }
+function normalizeForMatch(value:string){return value.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/\\s+/g,' ').trim().toLowerCase()}
+export async function analyzeOfficialNotice(url:string,title:string){
+  const fetched=await fetchOfficial(url)
+  if(!fetched||fetched.status!==200||fetched.text.length<500)return null
+  const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN,model=process.env.CLOUDFLARE_TEXT_MODEL
+  if(!account||!token||!model)return {mode:'document_read',sourceUrl:url,checkedAt:new Date().toISOString(),extractionStatus:'ai_unavailable',textExcerpt:fetched.text.slice(0,9000)}
+  const response=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({messages:[
+    {role:'system',content:'Você é um extrator de informações de editais de concursos públicos brasileiros. Use exclusivamente o texto fornecido. Não deduza nem complete lacunas. Responda APENAS JSON válido, sem Markdown, no formato: {"summary":string,"salaryText":string|null,"workloadHours":number|null,"vacancies":string|null,"jobActivities":string|null,"requirements":[{"text":string,"evidence":string}],"documents":[{"title":string,"required":boolean,"condition":string|null,"evidence":string}],"dates":[{"label":string,"date":"YYYY-MM-DD","kind":"application_start|application_end|exam|fee|result|other","evidence":string}],"selectionStages":[string]}. Em cada campo, inclua somente dado expresso no edital e evidência literal curta copiada do texto. Se não encontrar, use null ou array vazio. Não confunda publicação com prazo de inscrição. Datas devem ser datas completas do ano indicado.'},
+    {role:'user',content:`Concurso: ${title}\nDocumento oficial extraído:\n${fetched.text.slice(0,26000)}`}
+  ],max_tokens:1400}),signal:AbortSignal.timeout(30000)})
+  if(!response.ok)throw new Error('O serviço de análise do edital não respondeu.')
+  const payload:any=await response.json()
+  const raw=payload?.result?.response
+  if(!payload.success||typeof raw!=='string')throw new Error('A IA não retornou uma análise estruturada do edital.')
+  const cleaned=raw.replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'').trim()
+  const parsed=JSON.parse(cleaned)
+  const sourceText=normalizeForMatch(fetched.text)
+  const evidenceOk=(value:any)=>typeof value==='string'&&value.trim().length>=12&&sourceText.includes(normalizeForMatch(value))
+  const requirements=Array.isArray(parsed.requirements)?parsed.requirements.filter((x:any)=>x&&typeof x.text==='string'&&evidenceOk(x.evidence)).slice(0,30):[]
+  const documents=Array.isArray(parsed.documents)?parsed.documents.filter((x:any)=>x&&typeof x.title==='string'&&evidenceOk(x.evidence)).slice(0,30):[]
+  const dates=Array.isArray(parsed.dates)?parsed.dates.filter((x:any)=>x&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.date)&&evidenceOk(x.evidence)&&!Number.isNaN(Date.parse(x.date+'T12:00:00-03:00'))).slice(0,30):[]
+  const stages=Array.isArray(parsed.selectionStages)?parsed.selectionStages.filter((x:any)=>typeof x==='string'&&x.length<240).slice(0,20):[]
+  const salaryEvidence=evidenceOk(parsed.salaryEvidence)?parsed.salaryEvidence:null
+  return {mode:'ai_extracted',sourceUrl:url,checkedAt:new Date().toISOString(),extractionStatus:'needs_confirmation',
+    summary:typeof parsed.summary==='string'?parsed.summary.slice(0,1800):'Edital lido. Confira os itens extraídos abaixo.',
+    salaryText:salaryEvidence&&typeof parsed.salaryText==='string'?parsed.salaryText.slice(0,180):null,
+    workloadHours:typeof parsed.workloadHours==='number'&&parsed.workloadHours>0&&parsed.workloadHours<100?parsed.workloadHours:null,
+    vacancies:typeof parsed.vacancies==='string'?parsed.vacancies.slice(0,120):null,
+    jobActivities:typeof parsed.jobActivities==='string'?parsed.jobActivities.slice(0,6000):null,
+    requirements,documents,dates,selectionStages:stages,contentHash:fetched.hash}
+}
+
 export async function runOpportunityMonitor(){
   const sources=(await db.query(`SELECT id,source_key AS "sourceKey",institution,source_url AS "sourceUrl",source_type AS "sourceType"
     FROM official_sources WHERE active=TRUE AND source_type='exam_board' ORDER BY institution`)).rows as Source[]
