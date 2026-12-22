@@ -36,8 +36,8 @@ async function fetchOfficial(url:string):Promise<Fetched|null>{
       text=clean(pages.join('\n'))
     }catch(error){console.warn('PDF não pôde ser extraído:',url,String(error).slice(0,180));text=''}
   } else text=htmlText(buffer.toString('utf8'))
-  const htmlLinks=contentType.includes('html')?[...buffer.toString('utf8').matchAll(/href\\s*=\\s*[\"']([^\"']+)[\"']/gi)].map(match=>match[1]).sort().join('\\n'):''
-  return {url:response.url,status:response.status,text,excerpt:text.slice(0,60000),etag:response.headers.get('etag'),lastModified:response.headers.get('last-modified'),hash:hash(text?text+'\\n'+htmlLinks:buffer.toString('base64')),contentType}
+  const htmlLinks=contentType.includes('html')?[...buffer.toString('utf8').matchAll(/href\s*=\s*[\"']([^\"']+)[\"']/gi)].map(match=>match[1]).sort().join('\n'):''
+  return {url:response.url,status:response.status,text,excerpt:text.slice(0,60000),etag:response.headers.get('etag'),lastModified:response.headers.get('last-modified'),hash:hash(text?text+'\n'+htmlLinks:buffer.toString('base64')),contentType}
 }
 function classify(text:string):'correction'|'schedule_changed'|'result_published'|'approval_list'|'notice_changed'|'other'{
   const t=text.toLowerCase()
