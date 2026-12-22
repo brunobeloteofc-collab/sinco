@@ -4,7 +4,7 @@ import { sendTransactionalEmail } from './email.js'
 
 const MAX_BYTES = 8 * 1024 * 1024
 const REQUEST_TIMEOUT = 45000
-const USER_AGENT = 'SinCo-ConcursoMonitor/1.0 (+https://sinco-9wjf.onrender.com)'
+const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 (compatible; SinCoMonitor/1.0)'
 type Source = {id:string;sourceKey:string;institution:string;sourceUrl:string;sourceType:string}
 type Target = {id:string;institution:string;positionTitle:string;sourceUrl:string;noticeUrl:string|null}
 type Fetched = {url:string;status:number;text:string;excerpt:string;etag:string|null;lastModified:string|null;hash:string;contentType:string}
@@ -26,8 +26,9 @@ async function fetchOfficial(url:string):Promise<Fetched|null>{
   const length=Number(response.headers.get('content-length')||0);if(length>MAX_BYTES)return null
   const buffer=Buffer.from(await response.arrayBuffer());if(buffer.byteLength>MAX_BYTES)return null
   const contentType=response.headers.get('content-type')||''
+  const isPdf=contentType.includes('pdf')||url.toLowerCase().includes('.pdf')||buffer.subarray(0,5).toString('ascii')==='%PDF-'
   let text=''
-  if(contentType.includes('pdf')||url.toLowerCase().includes('.pdf')){
+  if(isPdf){
     try{
       const pdfjs=await import('pdfjs-dist/legacy/build/pdf.mjs')
       const pdf=await pdfjs.getDocument({data:new Uint8Array(buffer),useSystemFonts:true,disableFontFace:true}).promise
@@ -37,7 +38,7 @@ async function fetchOfficial(url:string):Promise<Fetched|null>{
     }catch(error){console.warn('PDF não pôde ser extraído:',url,String(error).slice(0,180));text=''}
   } else text=htmlText(buffer.toString('utf8'))
   const htmlLinks=contentType.includes('html')?[...buffer.toString('utf8').matchAll(/href\s*=\s*[\"']([^\"']+)[\"']/gi)].map(match=>match[1]).sort().join('\n'):''
-  return {url:response.url,status:response.status,text,excerpt:text.slice(0,60000),etag:response.headers.get('etag'),lastModified:response.headers.get('last-modified'),hash:hash(text?text+'\n'+htmlLinks:buffer.toString('base64')),contentType}
+  return {url:response.url,status:response.status,text,excerpt:text.slice(0,60000),etag:response.headers.get('etag'),lastModified:response.headers.get('last-modified'),hash:hash(text?text+'\n'+htmlLinks:buffer.toString('base64')),contentType:isPdf?'application/pdf':contentType}
 }
 function classify(text:string):'correction'|'schedule_changed'|'result_published'|'approval_list'|'notice_changed'|'other'{
   const t=text.toLowerCase()
