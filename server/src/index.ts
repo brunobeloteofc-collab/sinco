@@ -833,7 +833,9 @@ app.get('/api/opportunities/:id([0-9a-fA-F-]{36})', async (req, res, next) => {
         state_code AS state,municipality,organizer,status,source_url AS "sourceUrl",notice_url AS "noticeUrl",
         published_at AS "publishedAt",applications_start_at AS "applicationsStartAt",
         applications_end_at AS "applicationsEndAt",exam_at AS "examAt",verified_at AS "verifiedAt",
-        verification_note AS "verificationNote"
+        verification_note AS "verificationNote",salary_min AS "salaryMin",salary_max AS "salaryMax",
+        salary_text AS "salaryText",workload_hours AS "workloadHours",vacancies,job_description AS "jobDescription",
+        job_activities AS "jobActivities",requirements,benefits,selection_stages AS "selectionStages"
        FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL`,
       [parsed.data],
     )
