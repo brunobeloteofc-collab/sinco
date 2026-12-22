@@ -902,14 +902,14 @@ app.post('/api/opportunities/:id/apply',async(req,res,next)=>{
   const client=await db.connect()
   try{
     const userId=await resolveUserId(req.cookies[cookieName])
-    if(!userId){client.release();return res.status(401).json({error:'Entre na sua conta para ativar seu acompanhamento.'})}
+    if(!userId){return res.status(401).json({error:'Entre na sua conta para ativar seu acompanhamento.'})}
     const parsed=z.string().uuid().safeParse(req.params.id)
-    if(!parsed.success){client.release();return res.status(400).json({error:'Concurso inválido.'})}
+    if(!parsed.success){return res.status(400).json({error:'Concurso inválido.'})}
     await client.query('BEGIN')
     const opportunity=await client.query(`SELECT id,institution,position_title AS "positionTitle",applications_start_at AS "applicationsStartAt",
       applications_end_at AS "applicationsEndAt",exam_at AS "examAt",notice_url AS "noticeUrl",status
       FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL`,[parsed.data])
-    if(!opportunity.rows[0]){await client.query('ROLLBACK');client.release();return res.status(404).json({error:'Concurso não encontrado ou ainda não verificado.'})}
+    if(!opportunity.rows[0]){await client.query('ROLLBACK');return res.status(404).json({error:'Concurso não encontrado ou ainda não verificado.'})}
     const item=opportunity.rows[0]
     const inserted=await client.query(`INSERT INTO user_applications(user_id,opportunity_id,status,edital_analysis)
       VALUES($1,$2,'registered',$3::jsonb) ON CONFLICT(user_id,opportunity_id) DO NOTHING RETURNING id`,
