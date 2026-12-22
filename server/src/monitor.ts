@@ -178,10 +178,10 @@ async function findOfficialPdf(pageUrl:string,depth=0,visited=new Set<string>())
   }catch(error){console.warn('Não foi possível localizar PDF do edital:',String(error).slice(0,140))}
   return null
 }
-function normalizeForMatch(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase()}
+function normalizeForMatch(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')}
 function editalEvidenceWindows(text:string,maxChars=30000){
   if(text.length<=maxChars)return text
-  const terms=/remunera[cç][aã]o|vencimento|sal[aá]rio|subs[ií]dio|benef[ií]cio|atribui[cç][oõ]es|descri[cç][aã]o sum[aá]ria|jornada|carga hor[aá]ria|requisito|escolaridade|inscri[cç][aã]o|taxa|prova objetiva|prova discursiva|avalia[cç][aã]o|documentos|posse|investidura|vagas/gi
+  const terms=/remunera[cç][aã]o|vencimento|sal[aá]rio|subs[ií]dio|benef[ií]cio|aux[ií]lio|atribui[cç][oõ]es|descri[cç][aã]o sum[aá]ria|jornada|carga hor[aá]ria|requisito|escolaridade|inscri[cç][aã]o|taxa|prova objetiva|prova discursiva|avalia[cç][aã]o|documentos|posse|investidura|vagas|conte[uú]do program[aá]tico|lotac[aã]o|regime de trabalho|reserva de vagas/gi
   const ranges:Array<[number,number]>=[[0,Math.min(7000,text.length)],[Math.max(0,text.length-3500),text.length]]
   let match:RegExpExecArray|null
   while((match=terms.exec(text))!==null&&ranges.length<45){
@@ -219,7 +219,7 @@ export async function analyzeOfficialNotice(url:string,title:string){
   const cleaned=raw.replace(/<think>[\s\S]*?<\/think>/gi,'').replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'').trim()
   const parsed=JSON.parse(cleaned)
   const sourceText=normalizeForMatch(fetched.text)
-  const evidenceOk=(value:any)=>typeof value==='string'&&value.trim().length>=12&&sourceText.includes(normalizeForMatch(value))
+  const evidenceOk=(value:any)=>{if(typeof value!=='string'||value.trim().length<12)return false;const needle=normalizeForMatch(value);return needle.length>=10&&sourceText.includes(needle)}
   const requirements=Array.isArray(parsed.requirements)?parsed.requirements.filter((x:any)=>x&&typeof x.text==='string'&&evidenceOk(x.evidence)).slice(0,30):[]
   const documents=Array.isArray(parsed.documents)?parsed.documents.filter((x:any)=>x&&typeof x.title==='string'&&evidenceOk(x.evidence)).slice(0,30):[]
   const dates=Array.isArray(parsed.dates)?parsed.dates.filter((x:any)=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&evidenceOk(x.evidence)&&!Number.isNaN(Date.parse(x.date+'T12:00:00-03:00'))).slice(0,30):[]
