@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { X, Send, Sparkles, UserRound, Bot, RotateCcw } from 'lucide-react'
 import { sincoApi } from '../lib/api'
 
@@ -15,7 +15,7 @@ function renderInline(text:string) {
 }
 function renderMessage(content:string) {
  const lines=content.split(/\\r?\\n/)
- const blocks:JSX.Element[]=[]
+ const blocks:ReactNode[]=[]
  let paragraph:string[]=[]
  let list:string[]=[]
  let ordered=false
