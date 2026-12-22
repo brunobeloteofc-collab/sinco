@@ -924,12 +924,12 @@ app.post('/api/opportunities/:id/apply',async(req,res,next)=>{
     const parsed=z.string().uuid().safeParse(req.params.id)
     if(!parsed.success){return res.status(400).json({error:'Concurso inválido.'})}
     const opportunity=await db.query(`SELECT id,institution,position_title AS "positionTitle",applications_start_at AS "applicationsStartAt",
-      applications_end_at AS "applicationsEndAt",exam_at AS "examAt",notice_url AS "noticeUrl",status
+      applications_end_at AS "applicationsEndAt",exam_at AS "examAt",notice_url AS "noticeUrl",edital_analysis AS "editalAnalysis",status
       FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL`,[parsed.data])
     if(!opportunity.rows[0])return res.status(404).json({error:'Concurso não encontrado ou ainda não verificado.'})
     const item=opportunity.rows[0]
-    let noticeAnalysis:any=null
-    if(item.noticeUrl){try{noticeAnalysis=await analyzeOfficialNotice(item.noticeUrl,item.positionTitle)}catch(error){console.warn('Análise automática do edital falhou:',String(error).slice(0,180))}}
+    let noticeAnalysis:any=item.editalAnalysis&&Object.keys(item.editalAnalysis).length?item.editalAnalysis:null
+    if(!noticeAnalysis&&item.noticeUrl){try{noticeAnalysis=await analyzeOfficialNotice(item.noticeUrl,item.positionTitle)}catch(error){console.warn('Análise automática do edital falhou:',String(error).slice(0,180))}}
     await client.query('BEGIN')
     const initialAnalysis=noticeAnalysis||{mode:'metadata_only',message:'Não foi possível extrair o PDF do edital automaticamente. Consulte a fonte oficial e confirme os dados antes de cumprir prazos.',checkedAt:new Date().toISOString()}
     const inserted=await client.query(`INSERT INTO user_applications(user_id,opportunity_id,status,edital_analysis)
