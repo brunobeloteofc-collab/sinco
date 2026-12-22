@@ -1,8 +1,39 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { X, Send, Sparkles, UserRound, Bot, RotateCcw } from 'lucide-react'
 import { sincoApi } from '../lib/api'
 
 type Message={role:'user'|'assistant';content:string}
+
+function renderInline(text:string) {
+ const parts=text.split(/(\\*\\*[^*]+\\*\\*|`[^`]+`|\\*[^*]+\\*)/g)
+ return parts.map((part,index)=>{
+  if(part.startsWith('**')&&part.endsWith('**')) return <strong key={index}>{part.slice(2,-2)}</strong>
+  if(part.startsWith('`')&&part.endsWith('`')) return <code key={index}>{part.slice(1,-1)}</code>
+  if(part.startsWith('*')&&part.endsWith('*')) return <em key={index}>{part.slice(1,-1)}</em>
+  return <Fragment key={index}>{part}</Fragment>
+ })
+}
+function renderMessage(content:string) {
+ const lines=content.split(/\\r?\\n/)
+ const blocks:JSX.Element[]=[]
+ let paragraph:string[]=[]
+ let list:string[]=[]
+ let ordered=false
+ const flushParagraph=()=>{if(paragraph.length){blocks.push(<p key={`p-${blocks.length}`}>{renderInline(paragraph.join(' '))}</p>);paragraph=[]}}
+ const flushList=()=>{if(list.length){const items=list;blocks.push(ordered?<ol key={`l-${blocks.length}`}>{items.map((item,i)=><li key={i}>{renderInline(item)}</li>)}</ol>:<ul key={`l-${blocks.length}`}>{items.map((item,i)=><li key={i}>{renderInline(item)}</li>)}</ul>);list=[]}}
+ for(const raw of lines){
+  const line=raw.trim()
+  if(!line){flushParagraph();flushList();continue}
+  const heading=line.match(/^(#{1,3})\\s+(.+)$/)
+  if(heading){flushParagraph();flushList();const level=heading[1].length;const value=renderInline(heading[2]);blocks.push(level===1?<h3 key={blocks.length}>{value}</h3>:level===2?<h4 key={blocks.length}>{value}</h4>:<h5 key={blocks.length}>{value}</h5>);continue}
+  const bullet=line.match(/^[-*]\\s+(.+)$/)
+  const number=line.match(/^\\d+[.)]\\s+(.+)$/)
+  if(bullet||number){flushParagraph();if(list.length&&ordered!==!!number)flushList();ordered=!!number;list.push((bullet||number)![1]);continue}
+  flushList();paragraph.push(line)
+ }
+ flushParagraph();flushList()
+ return <div className="assistant-rich-text">{blocks}</div>
+}
 export default function AssistantDialog({onClose,authenticated}:{onClose:()=>void;authenticated:boolean}) {
  const [messages,setMessages]=useState<Message[]>([{role:'assistant',content:'Olá! Eu sou Alex, seu companheiro de estudos no SinCo. Posso explicar conteúdos, organizar sua preparação, analisar editais e ajudar você a acompanhar sua evolução. Por onde começamos?'}])
  const [input,setInput]=useState('')
@@ -29,7 +60,7 @@ export default function AssistantDialog({onClose,authenticated}:{onClose:()=>voi
   <section className="preferences-modal assistant-modal" role="dialog" aria-modal="true" aria-labelledby="assistant-title">
    <div className="modal-head"><div className="assistant-brand"><span className="assistant-brand-icon"><img src="/images/alex-mascot.svg" alt="" /></span><div><span className="eyebrow">SEU TUTOR INTELIGENTE</span><h2 id="assistant-title">Alex · SinCo Assistente</h2></div></div><button className="icon-btn" onClick={onClose} aria-label="Fechar"><X size={19}/></button></div>
    <div className="assistant-disclaimer">Respostas geradas por IA podem conter erros. Confira leis, editais e informações importantes nas fontes oficiais.</div>
-   <div className="assistant-messages">{messages.map((message,i)=><article className={'assistant-message '+message.role} key={i}><span className="assistant-message-icon">{message.role==='assistant'?<img className="assistant-avatar-mini" src="/images/alex-mascot.svg" alt="" />:<UserRound size={16}/>}</span><div className="assistant-message-body"><strong>{message.role==='assistant'?'Alex · SinCo':'Você'}</strong><p>{message.content}</p></div></article>)}{busy&&<article className="assistant-message assistant"><span className="assistant-message-icon"><img className="assistant-avatar-mini" src="/images/alex-mascot.svg" alt="" /></span><div className="assistant-message-body"><strong>Alex está pensando...</strong><p className="assistant-typing">Preparando uma resposta cuidadosa</p></div></article>}<div ref={bottom}/></div>
+   <div className="assistant-messages">{messages.map((message,i)=><article className={'assistant-message '+message.role} key={i}><span className="assistant-message-icon">{message.role==='assistant'?<img className="assistant-avatar-mini" src="/images/alex-mascot.svg" alt="" />:<UserRound size={16}/>}</span><div className="assistant-message-body"><strong>{message.role==='assistant'?'Alex · SinCo':'Você'}</strong>{renderMessage(message.content)}</div></article>)}{busy&&<article className="assistant-message assistant"><span className="assistant-message-icon"><img className="assistant-avatar-mini" src="/images/alex-mascot.svg" alt="" /></span><div className="assistant-message-body"><strong>Alex está pensando...</strong><p className="assistant-typing">Preparando uma resposta cuidadosa</p></div></article>}<div ref={bottom}/></div>
    {!authenticated&&<div className="assistant-login-note">Entre na sua conta para ativar a conversa com IA.</div>}
    {authenticated&&<label className="assistant-consent"><input type="checkbox" checked={aiConsent} disabled={consentBusy} onChange={e=>updateConsent(e.target.checked)}/><span>Autorizo o envio das mensagens que eu escolher ao Cloudflare Workers AI para gerar respostas. Posso retirar esta autorização a qualquer momento.</span></label>}
    {error&&<p role="alert" className="auth-error">{error}</p>}
