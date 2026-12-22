@@ -129,7 +129,8 @@ async function writeUpdate(target:Target,kind:string,summary:string,sourceUrl:st
       const safeName=String(app.display_name||'concurseiro').replace(/[&<>"']/g,ch=>ch==='&'?'&amp;':ch==='<'?'&lt;':ch==='>'?'&gt;':ch==='"'?'&quot;':'&#39;')
       const safeTitle=finalTitle.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch))
       const safeSummary=personalSummary.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch))
-      await sendTransactionalEmail({to:app.email,subject:`SinCo: ${finalTitle} — ${target.positionTitle}`,html:`<p>Olá, ${safeName}!</p><p>O Alex identificou uma atualização no concurso <strong>${safeTitle}</strong>.</p><p>${safeSummary}</p><p><a href="${sourceUrl}">Conferir a publicação oficial</a></p>`,text:`Olá, ${app.display_name||'concurseiro'}! O Alex identificou: ${finalTitle}. ${personalSummary} Fonte oficial: ${sourceUrl}`}).catch(error=>console.warn('E-mail de atualização não enviado:',String(error).slice(0,160)))
+      const safeSource=sourceUrl.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch))
+      await sendTransactionalEmail({to:app.email,subject:`SinCo: ${finalTitle} — ${target.positionTitle}`,html:`<p>Olá, ${safeName}!</p><p>O Alex identificou uma atualização no concurso <strong>${safeTitle}</strong>.</p><p>${safeSummary}</p><p><a href="${safeSource}">Conferir a publicação oficial</a></p>`,text:`Olá, ${app.display_name||'concurseiro'}! O Alex identificou: ${finalTitle}. ${personalSummary} Fonte oficial: ${sourceUrl}`}).catch(error=>console.warn('E-mail de atualização não enviado:',String(error).slice(0,160)))
     }
     count++
   }
