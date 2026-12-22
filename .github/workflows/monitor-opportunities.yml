@@ -1,5 +1,12 @@
 name: Monitorar concursos oficiais
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/src/monitor.ts'
+      - 'server/src/index.ts'
+      - 'server/migrations/025_opportunity_monitoring_discovery.sql'
+      - '.github/workflows/monitor-opportunities.yml'
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
