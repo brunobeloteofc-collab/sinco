@@ -13,7 +13,7 @@ import { db } from './db.js'
 import { createSessionToken, hashSessionToken, sessionExpiry } from './security.js'
 import { createAccountActionToken, hashAccountActionToken } from './account-tokens.js'
 import { sendTransactionalEmail } from './email.js'
-import { runOpportunityMonitor, verifyGithubMonitorToken } from './monitor.js'
+import { analyzeOfficialNotice, runOpportunityMonitor, verifyGithubMonitorToken } from './monitor.js'
 
 const app = express()
 const port = Number(process.env.PORT || 4000)
@@ -923,42 +923,50 @@ app.post('/api/opportunities/:id/apply',async(req,res,next)=>{
     if(!userId){return res.status(401).json({error:'Entre na sua conta para ativar seu acompanhamento.'})}
     const parsed=z.string().uuid().safeParse(req.params.id)
     if(!parsed.success){return res.status(400).json({error:'Concurso inválido.'})}
-    await client.query('BEGIN')
-    const opportunity=await client.query(`SELECT id,institution,position_title AS "positionTitle",applications_start_at AS "applicationsStartAt",
+    const opportunity=await db.query(`SELECT id,institution,position_title AS "positionTitle",applications_start_at AS "applicationsStartAt",
       applications_end_at AS "applicationsEndAt",exam_at AS "examAt",notice_url AS "noticeUrl",status
       FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL`,[parsed.data])
-    if(!opportunity.rows[0]){await client.query('ROLLBACK');return res.status(404).json({error:'Concurso não encontrado ou ainda não verificado.'})}
+    if(!opportunity.rows[0])return res.status(404).json({error:'Concurso não encontrado ou ainda não verificado.'})
     const item=opportunity.rows[0]
+    let noticeAnalysis:any=null
+    if(item.noticeUrl){try{noticeAnalysis=await analyzeOfficialNotice(item.noticeUrl,item.positionTitle)}catch(error){console.warn('Análise automática do edital falhou:',String(error).slice(0,180))}}
+    await client.query('BEGIN')
+    const initialAnalysis=noticeAnalysis||{mode:'metadata_only',message:'Não foi possível extrair o PDF do edital automaticamente. Consulte a fonte oficial e confirme os dados antes de cumprir prazos.',checkedAt:new Date().toISOString()}
     const inserted=await client.query(`INSERT INTO user_applications(user_id,opportunity_id,status,edital_analysis)
       VALUES($1,$2,'registered',$3::jsonb) ON CONFLICT(user_id,opportunity_id) DO NOTHING RETURNING id`,
-      [userId,parsed.data,JSON.stringify({mode:'metadata_only',message:'Datas importadas dos campos estruturados do edital. O PDF integral ainda precisa ser analisado para confirmar requisitos e documentos específicos.',checkedAt:new Date().toISOString()})])
+      [userId,parsed.data,JSON.stringify(initialAnalysis)])
     const application=inserted.rows[0]|| (await client.query('SELECT id FROM user_applications WHERE user_id=$1 AND opportunity_id=$2',[userId,parsed.data])).rows[0]
     if(inserted.rowCount){
-      const docs=[
-        ['Documento oficial de identificação com foto','Confira no edital quais documentos e formatos são aceitos.','document',true,10],
-        ['CPF e situação cadastral regular','Separe o comprovante ou documento que contenha o CPF.','document',true,20],
-        ['Comprovante de inscrição','Salve o comprovante após concluir a inscrição no site da banca.','proof',true,30],
-        ['Comprovante de pagamento da taxa ou isenção','Guarde o comprovante ou a confirmação de isenção, se aplicável.','proof',true,40],
-        ['Comprovante de escolaridade e requisitos do cargo','Verifique a escolaridade, habilitação e demais requisitos específicos do edital.','qualification',true,50],
-        ['Documentos para atendimento especializado','Somente se você solicitou condição especial; confira laudos, prazos e formato exigidos.','conditional',false,60],
-        ['Comprovantes de títulos e experiência','Somente se houver avaliação de títulos ou experiência profissional.','conditional',false,70],
-        ['Acompanhamento de retificações e comunicados','Confira periodicamente a página oficial da banca e do órgão.','monitoring',true,80]
-      ]
+      const extractedDocs=Array.isArray(noticeAnalysis?.documents)?noticeAnalysis.documents:[]
+      const docs=extractedDocs.length
+        ?extractedDocs.map((doc:any,index:number)=>[doc.title,doc.condition||'Exigência extraída do edital; confira o trecho citado e as regras de apresentação.',doc.required?'document':'conditional',Boolean(doc.required),index*10+10] as [string,string,string,boolean,number])
+        :[
+          ['Documento oficial de identificação com foto','Confira no edital quais documentos e formatos são aceitos.','document',true,10],
+          ['CPF e situação cadastral regular','Separe o comprovante ou documento que contenha o CPF.','document',true,20],
+          ['Comprovante de inscrição','Salve o comprovante após concluir a inscrição no site da banca.','proof',true,30],
+          ['Comprovante de pagamento da taxa ou isenção','Guarde o comprovante ou a confirmação de isenção, se aplicável.','proof',true,40],
+          ['Comprovante de escolaridade e requisitos do cargo','Verifique a escolaridade, habilitação e demais requisitos específicos do edital.','qualification',true,50],
+          ['Documentos para atendimento especializado','Somente se você solicitou condição especial; confira laudos, prazos e formato exigidos.','conditional',false,60],
+          ['Comprovantes de títulos e experiência','Somente se houver avaliação de títulos ou experiência profissional.','conditional',false,70]
+        ] as [string,string,string,boolean,number][]
+      docs.push(['Acompanhamento de retificações e comunicados','O SinCo verificará alterações nas publicações oficiais vinculadas ao concurso.','monitoring',true,docs.length*10+10])
       for(const [title,description,category,required,sort] of docs){
         await client.query('INSERT INTO user_application_checklist(application_id,title,description,category,required,sort_order) VALUES($1,$2,$3,$4,$5,$6)',[application.id,title,description,category,required,sort])
       }
-      const dates=[
+      const extractedDates=Array.isArray(noticeAnalysis?.dates)?noticeAnalysis.dates:[]
+      const mappedDates=extractedDates.map((date:any)=>({title:date.label+' — '+item.positionTitle,description:'Data extraída do edital. Evidência: '+date.evidence,eventType:date.kind==='exam'?'exam':'deadline',date:date.date+'T12:00:00-03:00'}))
+      const dates=(mappedDates.length?mappedDates:[
         item.applicationsStartAt?{title:'Início das inscrições — '+item.positionTitle,description:item.institution,eventType:'deadline',date:item.applicationsStartAt}:null,
         item.applicationsEndAt?{title:'Encerramento das inscrições — '+item.positionTitle,description:'Prazo informado no cadastro do edital. Confirme horário e fuso na página oficial.',eventType:'deadline',date:item.applicationsEndAt}:null,
         item.examAt?{title:'Prova — '+item.positionTitle,description:item.institution+' · Confira local e horário no cartão de convocação.',eventType:'exam',date:item.examAt}:null
-      ].filter(Boolean) as Array<{title:string;description:string;eventType:'deadline'|'exam';date:string}>
+      ].filter(Boolean)) as Array<{title:string;description:string;eventType:'deadline'|'exam';date:string}>
       for(const event of dates){
         await client.query(`INSERT INTO user_calendar_events(user_id,title,description,event_type,starts_at,all_day)
           VALUES($1,$2,$3,$4,$5,TRUE) ON CONFLICT DO NOTHING`,[userId,event.title,event.description,event.eventType,event.date])
       }
       await client.query(`INSERT INTO user_notifications(user_id,category,title,body,target_url)
         VALUES($1,'opportunities','Acompanhamento ativado', $2, '/concursos')`,
-        [userId,'O SinCo criou seu checklist inicial e adicionou à agenda as datas disponíveis no cadastro do edital de '+item.positionTitle+'. Confira os documentos específicos no edital oficial.'])
+        [userId,'O SinCo leu o edital e preparou '+docs.length+' itens de checklist e '+dates.length+' eventos de agenda para '+item.positionTitle+'. Os dados extraídos precisam ser conferidos com o edital oficial antes de tomar decisões.'])
     }
     await client.query('COMMIT')
     const checklist=await db.query(`SELECT id,title,description,category,required,completed FROM user_application_checklist WHERE application_id=$1 ORDER BY sort_order`,[application.id])
