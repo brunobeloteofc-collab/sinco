@@ -169,10 +169,18 @@ export async function analyzeOfficialNotice(url:string,title:string){
     {role:'system',content:'Você é um extrator de informações de editais de concursos públicos brasileiros. Use exclusivamente o texto fornecido. Não deduza nem complete lacunas. Responda APENAS JSON válido, sem Markdown, no formato: {"summary":string,"educationLevel":string|null,"educationEvidence":string|null,"benefits":string|null,"benefitsEvidence":string|null,"salaryText":string|null,"salaryEvidence":string|null,"workloadHours":number|null,"workloadEvidence":string|null,"vacancies":string|null,"vacanciesEvidence":string|null,"jobActivities":string|null,"activitiesEvidence":string|null,"requirements":[{"text":string,"evidence":string}],"documents":[{"title":string,"required":boolean,"condition":string|null,"evidence":string}],"dates":[{"label":string,"date":"YYYY-MM-DD","kind":"application_start|application_end|exam|fee|result|other","evidence":string}],"selectionStages":[{"text":string,"evidence":string}]}. Em cada campo, inclua somente dado expresso no edital e evidência literal curta copiada do texto. Se não encontrar, use null ou array vazio. Não confunda publicação com prazo de inscrição. Datas devem ser datas completas do ano indicado.'},
     {role:'user',content:`Concurso: ${title}\nDocumento oficial extraído:\n${fetched.text.slice(0,18000)}`}
   ],max_tokens:1600}),signal:AbortSignal.timeout(60000)})
-  if(!response.ok)throw new Error('O serviço de análise do edital não respondeu.')
   const payload:any=await response.json()
-  const raw=payload?.result?.response
-  if(!payload.success||typeof raw!=='string')throw new Error('A IA não retornou uma análise estruturada do edital.')
+  if(!response.ok||payload.success===false){
+    const providerError=payload.errors?.map((item:any)=>item.message).filter(Boolean).join('; ')||'sem detalhe informado'
+    throw new Error(`Cloudflare AI recusou a análise (${response.status}): ${providerError}`)
+  }
+  const result=payload?.result
+  const candidate=typeof result==='string'?result:result?.response??result?.output??result?.output_text??result?.choices?.[0]?.message?.content
+  const raw=typeof candidate==='string'?candidate:''
+  if(!raw.trim()){
+    console.error('Cloudflare AI sem texto estruturado no extrator de edital:',{status:response.status,model,resultType:typeof result,resultKeys:result&&typeof result==='object'?Object.keys(result):[]})
+    throw new Error('O modelo não devolveu texto estruturado para o edital.')
+  }
   const cleaned=raw.replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'').trim()
   const parsed=JSON.parse(cleaned)
   const sourceText=normalizeForMatch(fetched.text)
