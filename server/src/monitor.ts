@@ -236,7 +236,7 @@ export async function runOpportunityMonitor(){
         changed++
         const kind=classify(fetched.text)
         const summary=(previous.rows[0].contentExcerpt||'')===fetched.excerpt?'A página oficial foi alterada, inclusive possivelmente em seus links ou documentos associados. Confira os novos arquivos e comunicados publicados na página.':await summarize(previous.rows[0].contentExcerpt||'',fetched.excerpt,kind,target.positionTitle)
-        updates+=await writeUpdate(target,kind,summary,url,fetched.hash,fetched.excerpt)
+        updates+=await writeUpdate(target,kind,summary,url,fetched.hash,fetched.text)
         await db.query(`UPDATE opportunity_monitor_snapshots SET content_hash=$3,checked_at=NOW(),http_status=$4,content_excerpt=$5,etag=$6,last_modified=$7 WHERE opportunity_id=$1 AND source_url=$2`,[target.id,url,fetched.hash,fetched.status,fetched.excerpt,fetched.etag,fetched.lastModified])
       }catch(e){errors++;console.warn('Falha ao monitorar concurso',target.id,String(e).slice(0,180))}
     }
