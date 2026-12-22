@@ -108,6 +108,7 @@ export default function OpportunityDialog({onClose,authenticated}:Props){
    </header>
    <div className="contest-detail-body">
     <div className="contest-detail-main">
+     {detail.editalAnalysis?.extractionStatus==='needs_confirmation'&&<section className="contest-detail-evidence"><div><Sparkles size={15}/><strong>Leitura inteligente do edital</strong></div><p>Os dados abaixo foram extraídos automaticamente do documento oficial. Confira os trechos de evidência e confirme as condições no edital antes de tomar decisões.</p><ul>{[['Remuneração',detail.editalAnalysis.salaryEvidence],['Escolaridade',detail.editalAnalysis.educationEvidence],['Jornada',detail.editalAnalysis.workloadEvidence],['Vagas',detail.editalAnalysis.vacanciesEvidence],['Atividades',detail.editalAnalysis.activitiesEvidence],['Benefícios',detail.editalAnalysis.benefitsEvidence]].filter((entry:any)=>entry[1]).map((entry:any,index:number)=><li key={index}><strong>{entry[0]}:</strong> “{entry[1]}”</li>)}</ul></section>}
      <div className="contest-detail-highlights">
       <div><Wallet/><small>Remuneração</small><strong>{detail.salaryText||((detail.salaryMin||detail.salaryMax)?[detail.salaryMin,detail.salaryMax].filter(Boolean).map((v:any)=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})).join(' a '):'Consultar edital')}</strong></div>
       <div><Clock3/><small>Jornada de trabalho</small><strong>{detail.workloadHours?detail.workloadHours+' horas semanais':'Consultar edital'}</strong></div>
