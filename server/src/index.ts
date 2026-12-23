@@ -2050,7 +2050,7 @@ app.get('/api/questions', async (req, res, next) => {
     const limit = Math.min(Math.max(Number(req.query.limit || 20), 1), 50)
     const result = await db.query(
       `SELECT id,subject_id AS "subjectId",topic,origin,institution,exam_board AS "examBoard",exam_year AS "examYear",statement,alternatives,source_url AS "sourceUrl",source_title AS "sourceTitle",source_page AS "sourcePage"
-       FROM question_items WHERE (origin='official' OR reviewed=TRUE OR (origin='reference' AND answer_key IS NOT NULL AND btrim(answer_key)<>'')) AND ($1::uuid IS NULL OR subject_id=$1) AND ($3::varchar IS NULL OR origin=$3) AND ($4::varchar IS NULL OR topic=$4)
+       FROM question_items WHERE (origin='official' OR reviewed=TRUE) AND ($1::uuid IS NULL OR subject_id=$1) AND ($3::varchar IS NULL OR origin=$3) AND ($4::varchar IS NULL OR topic=$4)
        ORDER BY created_at DESC LIMIT $2`,
       [subjectId,limit,origin,topic],
     )
@@ -2065,7 +2065,7 @@ app.post('/api/questions/:questionId/attempt', async (req, res, next) => {
     const params = z.string().uuid().safeParse(req.params.questionId)
     const body = z.object({ selectedAnswer: z.string().min(1).max(8), elapsedSeconds: z.number().int().min(0).max(7200) }).strict().safeParse(req.body)
     if (!params.success || !body.success) return res.status(400).json({ error: 'Resposta inválida.' })
-    const question = await db.query('SELECT answer_key,explanation FROM question_items WHERE id=$1 AND (origin=\'official\' OR reviewed=TRUE OR (origin=\'reference\' AND answer_key IS NOT NULL AND btrim(answer_key)<>''))', [params.data])
+    const question = await db.query('SELECT answer_key,explanation FROM question_items WHERE id=$1 AND (origin=\'official\' OR reviewed=TRUE)', [params.data])
     if (!question.rows[0]) return res.status(404).json({ error: 'Questão não encontrada.' })
     const isCorrect = String(question.rows[0].answer_key || '').toLowerCase() === body.data.selectedAnswer.toLowerCase()
     const attempt = await db.query(
