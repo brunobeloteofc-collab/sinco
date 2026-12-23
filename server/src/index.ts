@@ -823,7 +823,7 @@ app.get('/api/opportunities', async (req, res, next) => {
         published_at AS "publishedAt",applications_start_at AS "applicationsStartAt",
         applications_end_at AS "applicationsEndAt",exam_at AS "examAt",verified_at AS "verifiedAt"
        FROM opportunities
-       WHERE verified_at IS NOT NULL
+       WHERE verified_at IS NOT NULL AND official_source_id IS NOT NULL AND notice_url IS NOT NULL AND salary_text IS NOT NULL AND workload_hours IS NOT NULL AND vacancies IS NOT NULL AND education_level IS NOT NULL AND job_activities IS NOT NULL AND btrim(job_activities)<>'' AND requirements IS NOT NULL AND btrim(requirements)<>'' AND benefits IS NOT NULL AND selection_stages IS NOT NULL AND btrim(selection_stages)<>'' AND applications_start_at IS NOT NULL AND applications_end_at IS NOT NULL
          AND (status <> 'applications_open' OR applications_end_at IS NULL OR applications_end_at >= NOW())
          AND ($1::varchar IS NULL OR status=$1)
          AND ($2::char(2) IS NULL OR state_code=$2)
@@ -848,7 +848,7 @@ app.get('/api/opportunities/:id([0-9a-fA-F-]{36})', async (req, res, next) => {
         verification_note AS "verificationNote",salary_min AS "salaryMin",salary_max AS "salaryMax",
         salary_text AS "salaryText",workload_hours AS "workloadHours",vacancies,job_description AS "jobDescription",
         job_activities AS "jobActivities",requirements,benefits,selection_stages AS "selectionStages",edital_analysis AS "editalAnalysis"
-       FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL`,
+       FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL AND official_source_id IS NOT NULL AND notice_url IS NOT NULL AND salary_text IS NOT NULL AND workload_hours IS NOT NULL AND vacancies IS NOT NULL AND education_level IS NOT NULL AND job_activities IS NOT NULL AND btrim(job_activities)<>'' AND requirements IS NOT NULL AND btrim(requirements)<>'' AND benefits IS NOT NULL AND selection_stages IS NOT NULL AND btrim(selection_stages)<>'' AND applications_start_at IS NOT NULL AND applications_end_at IS NOT NULL`,
       [parsed.data],
     )
     if (!result.rows[0]) return res.status(404).json({ error: 'Oportunidade não encontrada.' })
@@ -864,7 +864,7 @@ app.get('/api/opportunities/favorites', async (req, res, next) => {
       `SELECT o.id,o.institution,o.position_title AS "positionTitle",o.status,o.source_url AS "sourceUrl",
         o.applications_end_at AS "applicationsEndAt",f.created_at AS "savedAt"
        FROM opportunity_favorites f JOIN opportunities o ON o.id=f.opportunity_id
-       WHERE f.user_id=$1 AND o.verified_at IS NOT NULL ORDER BY f.created_at DESC`,
+       WHERE f.user_id=$1 AND o.verified_at IS NOT NULL AND o.official_source_id IS NOT NULL AND notice_url IS NOT NULL AND salary_text IS NOT NULL AND workload_hours IS NOT NULL AND vacancies IS NOT NULL AND education_level IS NOT NULL AND job_activities IS NOT NULL AND btrim(job_activities)<>'' AND requirements IS NOT NULL AND btrim(requirements)<>'' AND benefits IS NOT NULL AND selection_stages IS NOT NULL AND btrim(selection_stages)<>'' AND applications_start_at IS NOT NULL AND applications_end_at IS NOT NULL ORDER BY f.created_at DESC`,
       [userId],
     )
     return res.json({ favorites: result.rows })
@@ -877,7 +877,7 @@ app.post('/api/opportunities/:id/favorite', async (req, res, next) => {
     if (!userId) return res.status(401).json({ error: 'Faça login para continuar.' })
     const parsed = z.string().uuid().safeParse(req.params.id)
     if (!parsed.success) return res.status(400).json({ error: 'Identificador inválido.' })
-    const exists = await db.query('SELECT 1 FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL', [parsed.data])
+    const exists = await db.query('SELECT 1 FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL AND official_source_id IS NOT NULL AND notice_url IS NOT NULL AND salary_text IS NOT NULL AND workload_hours IS NOT NULL AND vacancies IS NOT NULL AND education_level IS NOT NULL AND job_activities IS NOT NULL AND btrim(job_activities)<>'' AND requirements IS NOT NULL AND btrim(requirements)<>'' AND benefits IS NOT NULL AND selection_stages IS NOT NULL AND btrim(selection_stages)<>'' AND applications_start_at IS NOT NULL AND applications_end_at IS NOT NULL', [parsed.data])
     if (!exists.rowCount) return res.status(404).json({ error: 'Oportunidade não encontrada.' })
     await db.query('INSERT INTO opportunity_favorites(user_id,opportunity_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [userId,parsed.data])
     return res.status(204).end()
@@ -925,7 +925,7 @@ app.post('/api/opportunities/:id/apply',async(req,res,next)=>{
     if(!parsed.success){return res.status(400).json({error:'Concurso inválido.'})}
     const opportunity=await db.query(`SELECT id,institution,position_title AS "positionTitle",applications_start_at AS "applicationsStartAt",
       applications_end_at AS "applicationsEndAt",exam_at AS "examAt",notice_url AS "noticeUrl",edital_analysis AS "editalAnalysis",status
-      FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL`,[parsed.data])
+      FROM opportunities WHERE id=$1 AND verified_at IS NOT NULL AND official_source_id IS NOT NULL AND notice_url IS NOT NULL AND salary_text IS NOT NULL AND workload_hours IS NOT NULL AND vacancies IS NOT NULL AND education_level IS NOT NULL AND job_activities IS NOT NULL AND btrim(job_activities)<>'' AND requirements IS NOT NULL AND btrim(requirements)<>'' AND benefits IS NOT NULL AND selection_stages IS NOT NULL AND btrim(selection_stages)<>'' AND applications_start_at IS NOT NULL AND applications_end_at IS NOT NULL`,[parsed.data])
     if(!opportunity.rows[0])return res.status(404).json({error:'Concurso não encontrado ou ainda não verificado.'})
     const item=opportunity.rows[0]
     let calendarDatesAdded=0
@@ -2050,7 +2050,7 @@ app.get('/api/questions', async (req, res, next) => {
     const limit = Math.min(Math.max(Number(req.query.limit || 20), 1), 50)
     const result = await db.query(
       `SELECT id,subject_id AS "subjectId",topic,origin,institution,exam_board AS "examBoard",exam_year AS "examYear",statement,alternatives,source_url AS "sourceUrl",source_title AS "sourceTitle",source_page AS "sourcePage"
-       FROM question_items WHERE (origin='official' OR reviewed=TRUE) AND ($1::uuid IS NULL OR subject_id=$1) AND ($3::varchar IS NULL OR origin=$3) AND ($4::varchar IS NULL OR topic=$4)
+       FROM question_items WHERE origin='official' AND reviewed=TRUE AND source_url IS NOT NULL AND ($1::uuid IS NULL OR subject_id=$1) AND ($3::varchar IS NULL OR origin=$3) AND ($4::varchar IS NULL OR topic=$4)
        ORDER BY created_at DESC LIMIT $2`,
       [subjectId,limit,origin,topic],
     )
@@ -2065,7 +2065,7 @@ app.post('/api/questions/:questionId/attempt', async (req, res, next) => {
     const params = z.string().uuid().safeParse(req.params.questionId)
     const body = z.object({ selectedAnswer: z.string().min(1).max(8), elapsedSeconds: z.number().int().min(0).max(7200) }).strict().safeParse(req.body)
     if (!params.success || !body.success) return res.status(400).json({ error: 'Resposta inválida.' })
-    const question = await db.query('SELECT answer_key,explanation FROM question_items WHERE id=$1 AND (origin=\'official\' OR reviewed=TRUE)', [params.data])
+    const question = await db.query('SELECT answer_key,explanation FROM question_items WHERE id=$1 AND (origin=\'official\' AND reviewed=TRUE AND source_url IS NOT NULL)', [params.data])
     if (!question.rows[0]) return res.status(404).json({ error: 'Questão não encontrada.' })
     const isCorrect = String(question.rows[0].answer_key || '').toLowerCase() === body.data.selectedAnswer.toLowerCase()
     const attempt = await db.query(
